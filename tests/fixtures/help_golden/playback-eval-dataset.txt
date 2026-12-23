@@ -1,0 +1,11 @@
+usage: playback-eval dataset [-h] [--only ITEM_ID[,ITEM_ID]]
+                             {push,record,list} [name] [file]
+
+positional arguments:
+  {push,record,list}
+  name
+  file
+
+options:
+  -h, --help            show this help message and exit
+  --only ITEM_ID[,ITEM_ID]

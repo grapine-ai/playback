@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "playback"
+version = "0.2.0"
+description = "Regression tests for LLM agents: record tool calls once, replay them on every change, compare with statistics. Self-hosted, no dependencies."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Grapine Intelligence", email = "oss@grapine.ai" }]
+maintainers = [{ name = "Grapine Intelligence", email = "oss@grapine.ai" }]
+keywords = ["llm", "agents", "testing", "observability", "record", "replay", "evals", "tracing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+  "Topic :: System :: Monitoring",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# Only the examples' model classes and llm_judge use these. The library itself needs nothing.
+claude = ["anthropic"]
+openai = ["openai"]
+
+[project.urls]
+Homepage = "https://github.com/grapine-ai/playback"
+Repository = "https://github.com/grapine-ai/playback"
+Issues = "https://github.com/grapine-ai/playback/issues"
+Security = "https://github.com/grapine-ai/playback/blob/main/SECURITY.md"
+
+[project.scripts]
+playback-eval = "playback.cli:entrypoint"
+playback-server = "playback.server.app:main"
+
+[tool.setuptools.packages.find]
+include = ["playback*"]
+
+[tool.setuptools.package-data]
+"playback.server" = ["ui.html", "fonts/*.woff2", "fonts/OFL.txt"]

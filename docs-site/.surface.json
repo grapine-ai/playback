@@ -1,0 +1,317 @@
+{
+  "cli": [
+    {
+      "command": "playback-connector",
+      "flags": [
+        "--config",
+        "--help",
+        "--key",
+        "--log-wire",
+        "--name",
+        "--no-output",
+        "--once",
+        "--server",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval",
+      "flags": [
+        "--help",
+        "--key",
+        "--result-file",
+        "--server",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval check",
+      "flags": [
+        "--agent",
+        "--help",
+        "--key",
+        "--record",
+        "--result-file",
+        "--server",
+        "--version",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval compare",
+      "flags": [
+        "--help",
+        "--key",
+        "--result-file",
+        "--server",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval dataset",
+      "flags": [
+        "--help",
+        "--key",
+        "--only",
+        "--result-file",
+        "--server",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval list",
+      "flags": [
+        "--help",
+        "--key",
+        "--name",
+        "--result-file",
+        "--server",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval replay",
+      "flags": [
+        "--help",
+        "--item",
+        "--key",
+        "--label",
+        "--result-file",
+        "--server",
+        "--set",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-eval run",
+      "flags": [
+        "--baseline",
+        "--fail-on-regression",
+        "--help",
+        "--json",
+        "--key",
+        "--label",
+        "--live",
+        "--min",
+        "--only",
+        "--result-file",
+        "--server",
+        "--set",
+        "--strict-replay",
+        "--trials",
+        "-h"
+      ]
+    },
+    {
+      "command": "playback-server",
+      "flags": [
+        "--data-dir",
+        "--help",
+        "--host",
+        "--key",
+        "--memory",
+        "--port",
+        "--quiet",
+        "-h"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "exports": [
+        {
+          "kind": "other",
+          "name": "ATTR_KEYS",
+          "signature": ""
+        },
+        {
+          "kind": "other",
+          "name": "DEFAULT_SKIP_HOSTS",
+          "signature": ""
+        },
+        {
+          "kind": "class",
+          "name": "LLMCall",
+          "signature": "(s: 'Span', record_outputs: 'bool')"
+        },
+        {
+          "kind": "class",
+          "name": "Replay",
+          "signature": "(fixtures: 'list[dict]', *, tool_fixtures: 'Iterable[dict]' = (), on_miss: 'str' = 'error', on_exhausted: 'str' = 'repeat-last', ignore_query_params: 'Iterable[str]' = (), ignore_body_keys: 'Iterable[str]' = (), tools: 'str' = 'prefer', strict_tools: 'bool' = False)"
+        },
+        {
+          "kind": "class",
+          "name": "ReplayMiss",
+          "signature": ""
+        },
+        {
+          "kind": "class",
+          "name": "ReplayedToolError",
+          "signature": ""
+        },
+        {
+          "kind": "class",
+          "name": "RunResult",
+          "signature": "(value: 'Any', error: 'BaseException | None', trace_id: 'str | None', spans: 'list[dict]', latency_ms: 'float') -> None"
+        },
+        {
+          "kind": "class",
+          "name": "Span",
+          "signature": "(name: 'str', *, kind: 'str' = 'internal', attributes: 'dict | None' = None, parent: \"'Span | None'\" = None, trace_id: 'str | None' = None, collector: 'list | None' = None)"
+        },
+        {
+          "kind": "class",
+          "name": "ToolCall",
+          "signature": "(s: 'Span')"
+        },
+        {
+          "kind": "function",
+          "name": "active_span",
+          "signature": "() -> \"'Span | None'\""
+        },
+        {
+          "kind": "function",
+          "name": "add_live_hosts",
+          "signature": "(*hosts: 'str') -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "agent",
+          "signature": "(fn: 'Callable | None' = None, *, name: 'str | None' = None, versions: 'dict[str, dict[str, str]] | None' = None, scorers: 'list | None' = None, guide: 'dict | None' = None, trace: 'bool' = True) -> 'Callable'"
+        },
+        {
+          "kind": "function",
+          "name": "arun_tool",
+          "signature": "(name: 'str', arguments: 'Any', fn: 'Callable[[], Any]', *, ignore_args: 'Iterable[str]' = (), encode: 'Callable[[Any], Any] | None' = None, decode: 'Callable[[Any], Any] | None' = None) -> 'Any'"
+        },
+        {
+          "kind": "function",
+          "name": "capture_run",
+          "signature": "(name: 'str', attributes: 'dict | None', fn: 'Callable[[Span], Any]') -> 'RunResult'"
+        },
+        {
+          "kind": "function",
+          "name": "current_trace_id",
+          "signature": "() -> 'str | None'"
+        },
+        {
+          "kind": "function",
+          "name": "fixture_key",
+          "signature": "(method: 'str', url: 'str', body: 'str | None', *, ignore_query_params: 'Iterable[str]' = (), ignore_body_keys: 'Iterable[str]' = ()) -> 'str'"
+        },
+        {
+          "kind": "function",
+          "name": "fixtures_from_spans",
+          "signature": "(spans: 'list[dict]') -> 'list[dict]'"
+        },
+        {
+          "kind": "function",
+          "name": "flush",
+          "signature": "() -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "init",
+          "signature": "(endpoint: 'str | None' = None, *, api_key: 'str | None' = None, service_name: 'str | None' = None, headers: 'dict | None' = None, flush_interval: 'float' = 1.0, capture_http: 'bool' = True, record_fixtures: 'bool' = True, max_fixture_bytes: 'int' = 262144, skip_hosts: 'list[str] | None' = None) -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "live_hosts",
+          "signature": "() -> 'list[str]'"
+        },
+        {
+          "kind": "function",
+          "name": "llm",
+          "signature": "(*, provider: 'str' = 'unknown', model: 'str' = 'unknown', messages: 'list | None' = None, system: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, agent: 'str | None' = None, record_inputs: 'bool' = True, record_outputs: 'bool' = True) -> 'Iterator[LLMCall]'"
+        },
+        {
+          "kind": "function",
+          "name": "load_env",
+          "signature": "(path: 'str | None' = None, *, override: 'bool' = False) -> 'str | None'"
+        },
+        {
+          "kind": "function",
+          "name": "recorded_tool",
+          "signature": "(name: 'str | Callable | None' = None, *, ignore_args: 'Iterable[str]' = (), encode: 'Callable[[Any], Any] | None' = None, decode: 'Callable[[Any], Any] | None' = None) -> 'Callable'"
+        },
+        {
+          "kind": "function",
+          "name": "replaying",
+          "signature": "(replay: 'Any') -> 'Iterator[Any]'"
+        },
+        {
+          "kind": "function",
+          "name": "run_attributes",
+          "signature": "(*, session: 'str | None' = None, user: 'str | None' = None, agent: 'str | None' = None, version: 'str | None' = None, environment: 'str | None' = None, release: 'str | None' = None, conversation: 'str | None' = None, tags: 'list[str] | str | None' = None, metadata: 'dict | None' = None) -> 'dict'"
+        },
+        {
+          "kind": "function",
+          "name": "run_tool",
+          "signature": "(name: 'str', arguments: 'Any', fn: 'Callable[[], Any]', *, ignore_args: 'Iterable[str]' = (), encode: 'Callable[[Any], Any] | None' = None, decode: 'Callable[[Any], Any] | None' = None) -> 'Any'"
+        },
+        {
+          "kind": "function",
+          "name": "set_default_run_attributes",
+          "signature": "(**meta: 'Any') -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "set_skip_hosts",
+          "signature": "(hosts: 'Iterable[str]') -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "shutdown",
+          "signature": "() -> 'None'"
+        },
+        {
+          "kind": "function",
+          "name": "span",
+          "signature": "(name: 'str', attributes: 'dict | None' = None, *, kind: 'str' = 'internal', root: 'bool' = False, trace_id: 'str | None' = None) -> 'Iterator[Span]'"
+        },
+        {
+          "kind": "function",
+          "name": "tool",
+          "signature": "(name: 'str', arguments: 'Any' = None) -> 'Iterator[ToolCall]'"
+        },
+        {
+          "kind": "function",
+          "name": "tool_fixtures_from_spans",
+          "signature": "(spans: 'list[dict]') -> 'list[dict]'"
+        },
+        {
+          "kind": "function",
+          "name": "tool_key",
+          "signature": "(name: 'str', arguments: 'Any', ignore_args: 'Iterable[str]' = ()) -> 'str'"
+        },
+        {
+          "kind": "function",
+          "name": "traced",
+          "signature": "(name: 'str | None' = None, **attributes: 'Any') -> 'Callable'"
+        }
+      ],
+      "name": "playback"
+    },
+    {
+      "exports": [
+        {
+          "kind": "class",
+          "name": "Connector",
+          "signature": "(client: 'ServerClient', configs: 'dict[str, str]', name: 'str', cwd: 'str', poll: 'float' = 2.0, share_output: 'bool' = True)"
+        },
+        {
+          "kind": "function",
+          "name": "build_argv",
+          "signature": "(job: 'dict', configs: 'dict[str, str]') -> 'list[str]'"
+        },
+        {
+          "kind": "function",
+          "name": "main",
+          "signature": "(argv: 'list[str] | None' = None) -> 'int'"
+        }
+      ],
+      "name": "playback_connector"
+    }
+  ],
+  "schema": 1
+}

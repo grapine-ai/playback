@@ -1,0 +1,22 @@
+usage: playback-eval run [-h] [--label LABEL] [--baseline BASELINE] [--live]
+                         [--strict-replay] [--set K=V] [--trials TRIALS]
+                         [--fail-on-regression] [--min SCORER=RATE] [--json]
+                         [--only ITEM_ID[,ITEM_ID]]
+                         config
+
+positional arguments:
+  config
+
+options:
+  -h, --help            show this help message and exit
+  --label LABEL
+  --baseline BASELINE
+  --live
+  --strict-replay
+  --set K=V
+  --trials TRIALS
+  --fail-on-regression
+  --min SCORER=RATE
+  --json                print only the result as JSON on stdout (progress goes
+                        to stderr)
+  --only ITEM_ID[,ITEM_ID]

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "scripts": [
+    {
+      "path": "scripts/check_docs_diff.py",
+      "sha256": "e343a6689b428aef6fa8ceeb14b0d7bdea942b6d6ff822d84faa7f7676047ae7"
+    },
+    {
+      "path": "scripts/check_docstrings.py",
+      "sha256": "350faf0b1d5bd677120ed84e8aaf7c0947869775e3be11fbd46d2db39478501d"
+    }
+  ]
+}

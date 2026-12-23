@@ -1,0 +1,37 @@
+usage: playback-eval [-h] [--server SERVER] [--key KEY]
+                     [--result-file RESULT_FILE]
+                     {run,replay,dataset,check,compare,list} ...
+
+playback-eval: run experiments, record fixtures, manage datasets, gate CI.
+
+    python -m playback.cli run <eval_config.py> [--label L] [--baseline LABEL|exp_id] [--live] [--strict-replay]
+                               [--set k=v]... [--trials N] [--fail-on-regression] [--min scorer=0.9]... [--json (only JSON on stdout)]
+                               [--only item_id,item_id]
+    python -m playback.cli dataset push <name> <file.json>     create/update a dataset from [{id?, input, expected?}]
+    python -m playback.cli dataset record <name> <eval_config.py> [--only id,id]   run items LIVE once, attach fixtures
+    python -m playback.cli replay <trace_id> <eval_config.py> [--label L] [--set k=v]...  replay one recorded run
+    python -m playback.cli dataset list
+    python -m playback.cli compare <baseline_exp_id> <candidate_exp_id>
+    python -m playback.cli list [--name N]
+
+Global: --server URL (default $PLAYBACK_INGEST_URL or http://localhost:4318), --key KEY ($PLAYBACK_API_KEY),
+        --result-file PATH (write a JSON summary of the command's result, used by playback-connector)
+Exit codes: 0 ok, 1 gate failed (threshold or significant regression), 2 usage/runtime error.
+
+An eval config is a Python file that defines `config(ctx) -> dict` (ctx has .label and .args) or a `CONFIG` dict.
+See playback/evals/runner.py for the keys.
+
+positional arguments:
+  {run,replay,dataset,check,compare,list}
+    run                 run an experiment (replay by default)
+    replay              replay one recorded run (any trace with recordings)
+    dataset             push | record | list
+    check               run a registered @pb.agent against its recorded tests
+    compare             compare two experiments
+    list                list experiments
+
+options:
+  -h, --help            show this help message and exit
+  --server SERVER
+  --key KEY
+  --result-file RESULT_FILE

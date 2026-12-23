@@ -1,0 +1,21 @@
+usage: playback-server [-h] [--host HOST] [--port PORT] [--data-dir DATA_DIR]
+                       [--memory] [--key KEY] [--quiet]
+
+playback local-mode server: OTLP/JSON trace ingest, REST API and dashboard in
+one process.
+
+options:
+  -h, --help           show this help message and exit
+  --host HOST          address to listen on [HOST, default 127.0.0.1; 0.0.0.0
+                       for other machines]
+  --port PORT          port, 0 picks a free one [PORT, default 4318]
+  --data-dir DATA_DIR  where db.json is kept [PLAYBACK_DATA_DIR, default
+                       ./data]
+  --memory             keep everything in memory only (nothing written to
+                       disk)
+  --key KEY            require this API key on every request
+                       [PLAYBACK_API_KEY]
+  --quiet              print nothing but errors
+
+Each option falls back to an environment variable (shown in brackets), then to
+.env in the current folder.

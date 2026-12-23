@@ -1,0 +1,5 @@
+usage: playback-eval list [-h] [--name NAME]
+
+options:
+  -h, --help   show this help message and exit
+  --name NAME

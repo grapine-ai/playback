@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" aria-labelledby="rvl-title rvl-desc">
+  <title id="rvl-title">Replay versus live</title>
+  <desc id="rvl-desc">In both modes your agent code and model run live. In replay, backend calls are answered from recorded fixtures and the backend is not called. In live mode, backend calls go to the real backend, which must be running and whose writes persist.</desc>
+  <style><![CDATA[
+    :root {
+      --surface-2:#F0F0EB;
+      --line:rgba(10,11,13,.20);
+      --text:#0E1013;
+      --muted:#47505C;
+      --replay:#067780;
+      --rec:#C8402C;
+      --live:#1F6FD1;
+      --warn:#9A6200;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-2:#171A21;
+        --line:rgba(255,255,255,.16);
+        --text:#E9EBEE;
+        --muted:#A2AAB5;
+        --replay:#2DD4D8;
+        --rec:#FF6B57;
+        --live:#6CB4FF;
+        --warn:#F5B94A;
+      }
+    }
+    .box { fill:var(--surface-2, #F0F0EB); stroke:var(--line, rgba(10,11,13,.2)); stroke-width:1.5; }
+    .accent { stroke-width:4; fill:none; }
+    .title { fill:var(--text, #0E1013); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:14px; font-weight:600; text-anchor:middle; }
+    .small { fill:var(--muted, #47505C); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:10px; text-anchor:middle; }
+    .lane { fill:var(--text, #0E1013); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:12px; font-weight:700; text-anchor:middle; }
+    .arrow { fill:none; stroke:var(--muted, #47505C); stroke-width:1.75; marker-end:url(#arrowhead); }
+    #arrowhead path { fill:var(--muted, #47505C); }
+  ]]></style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--muted, #47505C)"/>
+    </marker>
+  </defs>
+
+  <g>
+    <rect class="box" x="260" y="16" width="240" height="58" rx="10"/>
+    <rect class="accent" x="260" y="24" width="4" height="42" rx="2" stroke="var(--live, #1F6FD1)"/>
+    <text class="title" x="380" y="41">Your agent + model</text>
+    <text class="small" x="380" y="60">live in both modes (never replayed)</text>
+  </g>
+
+  <text class="lane" x="165" y="104">REPLAY (default)</text>
+  <text class="lane" x="595" y="104">LIVE (ticked)</text>
+
+  <g>
+    <rect class="box" x="60" y="150" width="240" height="74" rx="10"/>
+    <rect class="accent" x="60" y="158" width="4" height="58" rx="2" stroke="var(--replay, #067780)"/>
+    <text class="title" x="180" y="184">Recorded fixtures (tape)</text>
+    <text class="small" x="180" y="204">incl. failures, e.g. HTTP 503</text>
+  </g>
+  <g>
+    <rect class="box" x="460" y="150" width="240" height="74" rx="10"/>
+    <rect class="accent" x="460" y="158" width="4" height="58" rx="2" stroke="var(--live, #1F6FD1)"/>
+    <text class="title" x="580" y="184">Your real backend</text>
+    <text class="small" x="580" y="204">must be running; writes persist</text>
+  </g>
+
+  <path class="arrow" d="M350,74 L240,148"/>
+  <path class="arrow" d="M140,150 L300,82"/>
+  <path class="arrow" d="M440,74 L545,148"/>
+  <path class="arrow" d="M610,150 L480,82"/>
+
+  <text class="small" x="180" y="252">backend not called</text>
+  <text class="small" x="180" y="268">deterministic, repeatable</text>
+  <text class="small" x="580" y="252">real calls, real state</text>
+  <text class="small" x="580" y="268">restart backend before each live run</text>
+</svg>

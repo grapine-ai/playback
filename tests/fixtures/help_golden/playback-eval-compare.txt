@@ -1,0 +1,8 @@
+usage: playback-eval compare [-h] baseline candidate
+
+positional arguments:
+  baseline
+  candidate
+
+options:
+  -h, --help  show this help message and exit

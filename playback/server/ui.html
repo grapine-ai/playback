@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playback</title>
+<style>
+  /* Playback dashboard. One file, bundled local fonts, no external requests. Tokens follow the Playback cloud app: light
+     and dark themes plus semantic colours (record coral, replay cyan, pass green, fail red, live blue, warn amber). */
+  @font-face { font-family:"Inter Tight"; font-style:normal; font-weight:400 600; font-display:swap; src:url("/fonts/inter-tight.woff2") format("woff2"); }
+  @font-face { font-family:"JetBrains Mono"; font-style:normal; font-weight:400 600; font-display:swap; src:url("/fonts/jetbrains-mono.woff2") format("woff2"); }
+  :root { color-scheme:light; --bg:#F7F7F4; --panel:#FFFFFF; --raise:#F0F0EB; --line:rgba(10,11,13,.10); --text:#0E1013; --dim:#47505C;
+    --accent:#067780; --on-accent:#FFFFFF; --rec:#C8402C; --ok:#0A7A50; --bad:#C42235; --live:#1F6FD1; --warn:#9A6200;
+    --sans:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#0A0B0D; --panel:#111318; --raise:#171A21; --line:rgba(255,255,255,.08); --text:#E9EBEE; --dim:#A2AAB5;
+    --accent:#2DD4D8; --on-accent:#06191A; --rec:#FF6B57; --ok:#3DDC97; --bad:#FF6170; --live:#6CB4FF; --warn:#F5B94A }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) { color-scheme:dark; --bg:#0A0B0D; --panel:#111318; --raise:#171A21; --line:rgba(255,255,255,.08); --text:#E9EBEE; --dim:#A2AAB5;
+    --accent:#2DD4D8; --on-accent:#06191A; --rec:#FF6B57; --ok:#3DDC97; --bad:#FF6170; --live:#6CB4FF; --warn:#F5B94A } }
+  * { box-sizing:border-box } body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 var(--sans); -webkit-font-smoothing:antialiased }
+  a { color:var(--accent) } code,pre { font-family:var(--mono); font-size:12.5px }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
+  header { display:flex; flex-wrap:wrap; gap:6px 20px; align-items:center; padding:10px 24px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5 }
+  .brand { display:inline-flex; align-items:center; gap:8px; font:600 16px var(--mono); letter-spacing:-.01em; color:var(--text); text-decoration:none; border-radius:6px; padding:2px 4px; margin:-2px -4px } .brand:hover { color:var(--accent) } .brand svg { width:20px; height:20px; flex:none }
+  nav { display:flex; flex-wrap:wrap; gap:4px 16px } nav a { color:var(--dim); text-decoration:none; padding:6px 2px; border-bottom:2px solid transparent } nav a:hover { color:var(--text) } nav a[aria-current="page"] { color:var(--text); border-bottom-color:var(--accent) }
+  .spacer { flex:1 }
+  .switch { display:inline-flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; line-height:1.2 } .switch input { min-height:0; margin:0 }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px 80px }
+  h2 { margin:24px 0 10px; font-size:15px; font-weight:600 } h2:first-child { margin-top:0 } h3 { margin:16px 0 8px; font-size:13px; font-weight:600 }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px } .tile small { color:var(--dim); display:block } .tile span { font-size:20px; font-weight:600 }
+  .spark { display:block; margin-top:6px }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; margin-top:16px }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px }
+  .scroll { overflow-x:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel) }
+  table { width:100%; border-collapse:collapse; min-width:560px }
+  th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top } th { color:var(--dim); font-weight:500; font-size:11px; letter-spacing:.06em; text-transform:uppercase; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:var(--raise) } tr:last-child td { border-bottom:0 }
+  tr.click { cursor:pointer } tr.click:hover,tr.click:focus-visible { background:color-mix(in srgb,var(--accent) 9%,transparent) }
+  .pill { display:inline-flex; gap:5px; align-items:center; padding:1px 9px; border-radius:99px; font-size:12px; border:1px solid currentColor } .ok{color:var(--ok)} .error,.critical{color:var(--bad)} .degraded,.warning{color:var(--warn)} .info,.open{color:var(--accent)} .dim{color:var(--dim)}
+  .pill-btn { border-radius:99px; border-color:var(--live); color:var(--live); min-height:34px }
+  button:disabled { opacity:.45; cursor:default }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 }
+  input,select,button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; min-height:34px } input { max-width:100% } button { cursor:pointer; background:var(--raise); border:1px solid var(--dim); border-radius:6px; padding:6px 14px; min-height:34px; font-size:13px; font-weight:600 } button:hover { border-color:var(--accent); color:var(--accent) } button:disabled { opacity:.5; cursor:not-allowed }
+  button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600 }
+  button.danger { border-color:var(--bad); color:var(--bad) }
+  textarea { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; min-height:34px; max-width:100%; width:100% }
+  .wide { width:min(640px,100%) } .cmdbox { margin:8px 0 } .cmdbox pre { margin:4px 0 }
+  td.acts { white-space:nowrap; text-align:right } td.wrapcell { overflow-wrap:anywhere } td.idcell { white-space:nowrap }
+  input.edit-input, input.edit-expected { width:100%; box-sizing:border-box }
+  .purpose { margin:6px 0 14px; padding:9px 12px; background:var(--raise); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:6px; color:var(--text) }
+    .note{font-size:13px;line-height:1.55;color:var(--dim);margin:6px 0}
+  .note b,.note strong{color:var(--text)}
+  .flabel{font-size:13px;line-height:1.2;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+  .flabel:has(>br){flex-direction:column;align-items:stretch;justify-content:flex-end;gap:2px}
+  .flabel:has(>br)>br{display:none}
+  .row:has(.flabel>br){align-items:flex-end}
+  input[type="checkbox"],input[type="radio"]{min-height:0;margin:0;padding:0;width:16px;height:16px;flex:none;vertical-align:middle;accent-color:var(--accent)}
+  label input[type="checkbox"],label input[type="radio"]{transform:translateY(2px)}
+  .cardtitle{margin-top:0}
+  .fixrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+  .light{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:6px}
+  .light.ok{background:#2ea043} .light.bad{background:#d33} .light.warn{background:#d29922}
+  .flow { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin:6px 0 26px }
+  .flowstep { flex:1 1 170px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px }
+  .flowstep b { display:block; margin:4px 0 }
+  .flowarrow { align-self:center; color:var(--dim); font-weight:700 }
+  .stepper { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0 16px }
+  .stepseg { display:inline-flex; gap:6px; align-items:center; min-height:34px; padding:6px 12px; border:1px solid var(--dim); border-radius:99px; background:var(--raise); color:var(--text); text-decoration:none; font-size:13px; font-weight:600 }
+  .stepseg:hover { border-color:var(--accent) }
+  .stepseg.cur { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700 }
+  .steparrow { color:var(--dim); font-size:12px }
+  .chip { border-radius:99px; padding:6px 14px; min-height:34px } .chip[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600 }
+  .thbtn { background:none; border:0; padding:0; min-height:0; font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; display:inline-flex; gap:4px; align-items:center } .thbtn:hover { color:var(--text) }
+  .preview { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; overflow:auto; max-height:360px; margin:6px 0; white-space:pre-wrap; word-break:break-word }
+  .copy-block { display:flex; gap:8px; align-items:flex-start } .copy-block pre { flex:1; margin:0 } .copy-block button { flex:none; min-width:86px }
+  button.copy-ok { border-color:var(--ok); color:var(--ok) } button.copy-failed { border-color:var(--bad); color:var(--bad) }
+  .banner { display:flex; align-items:stretch; gap:10px; text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin:10px 0 }
+  .banner-bar { width:6px; flex:none; background:var(--dim) } .banner.regression .banner-bar { background:var(--bad) } .banner.caution .banner-bar { background:var(--warn) } .banner.safe .banner-bar { background:var(--ok) } .banner.insufficient .banner-bar { background:var(--dim) }
+  .banner-glyph { font-weight:700; align-self:center; font-size:18px } .banner.regression .banner-glyph { color:var(--bad) } .banner.caution .banner-glyph { color:var(--warn) } .banner.safe .banner-glyph { color:var(--ok) } .banner.insufficient .banner-glyph { color:var(--dim) }
+  .banner-body { display:flex; flex-direction:column; gap:2px; padding:10px 10px 10px 0; flex:1 }
+  .scorer-row { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px 12px; margin:8px 0 }
+  .dbar { position:relative; height:20px; background:var(--raise); border-radius:4px; overflow:hidden; margin:6px 0 }
+  .dzero { position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--line) }
+  .dbar-fill { position:absolute; top:4px; height:12px; background:var(--accent); border-radius:2px; min-width:1px }
+  .dint { position:absolute; top:9px; height:2px; background:var(--dim) }
+  .mark.ok { color:var(--ok) } .mark.bad { color:var(--bad) } .mark.dim { color:var(--dim) }
+  .wf { background:var(--panel); border:1px solid var(--line); border-radius:8px } .wfrow { display:grid; grid-template-columns:24px minmax(0,300px) 1fr 64px; gap:10px; align-items:center; padding:4px 10px; cursor:pointer } .wfrow:hover,.wfrow.sel,.wfrow:focus-visible { background:color-mix(in srgb,var(--accent) 11%,transparent) }
+  .chev { border:0; background:none; padding:0 2px; min-height:0; width:20px; color:var(--dim) } .chev-space { display:inline-block; width:20px }
+  .wfname { display:flex; align-items:center; min-width:0; white-space:nowrap } .wfn { min-width:0; overflow:hidden; text-overflow:ellipsis } .eg { flex:none; margin-right:5px; color:var(--bad); font-weight:600 } .st { flex:none; margin-left:6px; padding:1px 5px; border-radius:4px; background:var(--raise); color:var(--dim); font:600 11px var(--mono) } .st.bad { color:var(--bad); background:color-mix(in srgb,var(--bad) 12%,transparent) }
+  .track { position:relative; height:14px } .bar { position:absolute; top:2px; height:10px; border-radius:3px; background:var(--accent); min-width:2px } .bar.err { background:var(--bad) } .bar.http { background:var(--dim) } .bar.llm { background:var(--live) }
+  .mk { font-size:11px; padding:0 5px; border-radius:4px; border:1px solid currentColor; margin-left:6px; white-space:nowrap } .mk.fx { color:var(--rec) } .mk.tl { color:var(--live) }
+  .muted { color:var(--dim) } .err-text { color:var(--bad) } .bignum { font-variant-numeric:tabular-nums } .small { font-size:12px }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; max-width:520px }
+  .trace-grid { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:16px; align-items:start }
+  .detail-pane { position:sticky; top:64px; max-height:calc(100vh - 84px); overflow:auto; max-width:none }
+  .block { margin:8px 0 } .block pre { margin:4px 0 } .alert-line { margin:6px 0 }
+  .runhead { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start; margin:8px 0 14px } .runhead h2 { margin:0; font-size:22px; line-height:1.3 } .runhead > div { flex:1 1 320px }
+  .said { margin:0 0 16px } .said p { margin:2px 0; overflow-wrap:anywhere; white-space:pre-wrap }
+  details.section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:14px 0 } details.section > summary { cursor:pointer } details.section > summary h2 { display:inline; margin:0 }
+  .sub { color:var(--dim); font-size:12px; margin-left:8px }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; align-items:start }
+  .list { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:10px 0 } .item { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:10px 14px; border-top:1px solid var(--line) } .item:first-child { border-top:0 } .item .grow { flex:1 1 280px; min-width:0; overflow-wrap:anywhere }
+  .guide { border:1px solid var(--accent); border-radius:8px; background:var(--panel); padding:12px 14px; margin:0 0 16px } .guide ol { margin:8px 0 0; padding-left:20px } .guide li.done { color:var(--dim) } .guide li.next { font-weight:600 }
+  .rulekey { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:8px; margin:8px 0 } .rulekey div { background:var(--raise); border-radius:8px; padding:8px 10px } .rulekey dt { font-weight:600 } .rulekey dd { margin:2px 0 0; color:var(--dim); font-size:12px }
+  .rulecard { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; border:0; border-top:1px solid var(--line); margin:0; padding:10px 14px } .rulecard:first-child { border-top:0 } .rulewhat { display:flex; flex-direction:column; gap:2px }
+  .seg { display:flex; flex-wrap:wrap; border:1px solid var(--line); border-radius:8px; overflow:hidden } .seg label { position:relative; cursor:pointer } .seg input { position:absolute; opacity:0; width:1px; height:1px } .seg span { display:block; padding:7px 12px; border-left:1px solid var(--line); color:var(--dim) } .seg label:first-child span { border-left:0 }
+  .seg input:checked + span { color:var(--text); font-weight:600; box-shadow:inset 0 -3px 0 var(--accent); background:var(--raise) } .seg label[data-rule="must"] input:checked + span, .seg label[data-rule="once"] input:checked + span { box-shadow:inset 0 -3px 0 var(--ok) } .seg label[data-rule="must_not"] input:checked + span { box-shadow:inset 0 -3px 0 var(--bad) } .seg input:focus-visible + span { outline:2px solid var(--accent); outline-offset:-2px }
+  .rulesum { border-left:4px solid var(--accent); background:var(--raise); border-radius:6px; padding:10px 14px; margin:10px 0 } .rulesum ul { margin:6px 0 0; padding-left:20px }
+  #agent-pick:not([hidden]) { display:flex; align-items:center; gap:8px; font-weight:600 } #agent-pick select { font-weight:600; border:1px solid transparent; background:color-mix(in srgb,var(--accent) 10%,var(--panel)); max-width:220px } #agent-pick select:hover { border-color:color-mix(in srgb,var(--accent) 45%,transparent) } #agent-pick option { background:var(--panel) } #agent-pick select:focus-visible { outline:none; border-color:var(--accent) }
+  nav a.doclink { border-left:1px solid var(--line); padding-left:18px; color:var(--accent); font-weight:600 }
+  h1 { font-size:22px; line-height:1.3; margin:4px 0 10px }
+  #toast { position:fixed; right:16px; bottom:16px; z-index:1000; background:var(--raise); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 14px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.25); max-width:calc(100vw - 32px); display:none }
+  @media (max-width:999px) { .trace-grid { grid-template-columns:1fr } .detail-pane { position:static; max-height:none } }
+  @media (max-width:640px) { header,main { padding-left:14px; padding-right:14px } .wfrow { grid-template-columns:24px minmax(0,110px) 1fr 52px } .tile span { font-size:18px } }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#/traces" aria-label="Playback home" title="Runs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 12a6.5 6.5 0 1 1-1.9-4.6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/><path d="M17.2 4.2v3.6h-3.6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.3 9.2v5.6l4.6-2.8z" fill="var(--rec)"/></svg>playback</a>
+  <label id="agent-pick" hidden>Agent <select id="agent-select" aria-label="Agent" onchange="chooseAgent(this.value)"></select></label>
+  <nav aria-label="Sections"><a href="#/traces" data-nav="traces">Runs</a><a href="#/tests" data-nav="tests">Tests</a><a href="#/checks" data-nav="checks">Checks</a><a class="doclink" href="https://docs.getplayback.dev" target="_blank" rel="noopener">Docs <span aria-hidden="true">↗</span></a></nav>
+  <span class="spacer"></span>
+  <label class="switch"><input type="checkbox" id="autorefresh" aria-label="Auto-refresh"><span>Auto-refresh</span></label>
+  <button id="theme" type="button" aria-label="Colour theme"></button>
+</header>
+<main id="app" aria-live="polite">Loading…</main>
+<div id="toast" role="status"></div>
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 60 ? `${s | 0}s ago` : s < 3600 ? `${(s / 60) | 0}m ago` : s < 86400 ? `${(s / 3600) | 0}h ago` : `${(s / 86400) | 0}d ago`; };
+const pct = (x) => (x * 100).toFixed(0) + "%";
+const usd = (x) => "$" + (x < 0.01 ? x.toFixed(5) : x.toFixed(3));
+const ms = (x) => (x >= 1000 ? (x / 1000).toFixed(2) + "s" : x.toFixed(0) + "ms");
+const GLYPH = { ok: "✓", error: "✕", critical: "✕", degraded: "!", warning: "!", info: "i", open: "○" };
+const pill = (s) => `<span class="pill ${esc(s)}"><span aria-hidden="true">${GLYPH[s] ?? "•"}</span>${esc(s)}</span>`;
+const fmtP = (p) => (Number(p) < 0.0001 ? "< 0.0001" : Number(p).toFixed(4));
+const RANGE_MS = { "1h": 3600000, "24h": 86400000, "7d": 604800000, "30d": 2592000000 };
+let key = ""; try { key = localStorage.getItem("pb_key") ?? ""; } catch {}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(key ? { "x-playback-key": key } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401) { const e = new Error("This server needs an API key."); e.auth = true; throw e; }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? res.statusText);
+  return data;
+}
+
+function markCopyButton(button, label) {
+  if (!button || typeof button.textContent === "undefined") return;
+  if (!button.dataset.originalLabel) button.dataset.originalLabel = button.textContent;
+  button.textContent = label;
+  button.classList.toggle("copy-ok", label === "Copied");
+  button.classList.toggle("copy-failed", label !== "Copied");
+  clearTimeout(button._copyTimer);
+  button._copyTimer = setTimeout(() => {
+    button.textContent = button.dataset.originalLabel;
+    button.classList.remove("copy-ok", "copy-failed");
+  }, 1800);
+}
+async function copyText(text, button) {
+  const value = String(text ?? "");
+  let ok = false;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      ok = await Promise.race([
+        Promise.resolve(navigator.clipboard.writeText(value)).then(() => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), 400)),
+      ]);
+    } catch { ok = false; }
+  }
+  if (!ok) {
+    const previous = document.activeElement;
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = value; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.top = "0"; ta.style.left = "0"; ta.style.width = "1px"; ta.style.height = "1px"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+      ok = document.execCommand("copy"); ta.remove();
+    } catch { ok = false; }
+    try { if (previous && previous.focus) previous.focus(); } catch {}
+  }
+  if (ok) { toast("Copied"); markCopyButton(button, "Copied"); }
+  else { toast("Copy failed - select the text and press Ctrl+C"); markCopyButton(button, "Copy failed"); }
+}
+window.copyText = copyText;
+const VERDICT_VIEW = { regression: ["Regression", "✕"], caution: ["Caution", "!"], safe: ["Safe", "✓"], insufficient: ["Insufficient", "•"] };
+function verdictBanner(v, href = "") {
+  const state = VERDICT_VIEW[v.state] ? v.state : "insufficient";
+  const [label, glyph] = VERDICT_VIEW[state];
+  const inner = `<span class="banner-bar" aria-hidden="true"></span><span class="banner-glyph" aria-hidden="true">${glyph}</span><span class="banner-body"><b>${esc(label)}</b><span>${esc(v.headline || "")}</span></span>`;
+  return href ? `<a class="banner ${esc(state)}" href="${esc(href)}">${inner}</a>` : `<div class="banner ${esc(state)}">${inner}</div>`;
+}
+
+function firstRunPanel() {
+  return `<h1>Nothing recorded yet. Pick how to start.</h1>
+  <div class="two">
+    <div class="card"><h3 class="cardtitle">Try the example first</h3>
+      <p class="note">Two small demo agents, each with a risky release to catch. Keep this server running and give each example its own terminal. Run one or both.</p>
+      <p class="note">1. Install</p>${cmd("pip install playback-examples")}
+      <p class="note">2. Refund desk: a release that pays out without checking the policy</p>${cmd("python -m playback_examples.refund_desk.guided --shop-port 4100")}
+      <p class="note">3. Order status: a release that quotes the wrong delivery date</p>${cmd("python -m playback_examples.order_status.guided --shop-port 4101")}
+      <p class="note">Runs then appear here by themselves, with a short guide. With both running, the Agent picker at the top left switches between them.</p></div>
+    <div class="card"><h3 class="cardtitle">Connect your own agent</h3>
+      <p class="note">1. Install</p>${cmd("pip install playback")}
+      <p class="note">2. Mark the function that runs your agent</p>${cmd(AGENT_SNIPPET)}
+      <p class="note">3. Run your agent once. It sends to <code>http://localhost:4318</code>; <code>PLAYBACK_INGEST_URL</code> changes that.</p></div>
+  </div>`;
+}
+
+// Every command a person might run is shown with its own Copy button.
+function cmd(text) {
+  return `<div class="copy-block" style="margin:8px 0"><pre>${esc(text).replace(/--[\w-]+ \d+/g, '<span style="white-space:nowrap">$&</span>')}</pre><button type="button" data-copy="${esc(text)}" onclick="copyText(this.dataset.copy, this)" aria-label="Copy command">Copy</button></div>`;
+}
+const isCheck = (e) => String(e.name || "").startsWith("check:");
+const failedScores = (item) => Object.entries(item.trials?.[0]?.scores || {}).filter(([, v]) => !v.pass);
+const testTitle = (t) => t.note || (typeof t.input === "string" ? t.input : JSON.stringify(t.input));
+async function loadState() {
+  try { await api("/api/agents"); } catch (e) {
+    if (String(e.message).startsWith("no route")) throw new Error("This server was started before the dashboard was updated. Stop it and start it again, then refresh.");
+    throw e;
+  }
+  const [{ agents, seen, unnamed }, { tests }, { experiments }, stats] = await Promise.all([api("/api/agents"), api("/api/tests"), api("/api/experiments?full=1"), api("/api/stats")]);
+  const w = { agents, seen, unnamed, tests, checks: experiments.filter(isCheck), stats };
+  Object.assign(w, agentScope(w, storedAgent()));
+  showAgentPicker(w);
+  return w;
+}
+// Which agents have something on this server, and which one the pages are about ("" means all of them).
+function agentScope(w, stored) {
+  const names = [...new Set([...w.seen, ...w.tests.map((t) => t.agent), ...w.checks.map((c) => c.name.slice(6))].filter(Boolean))];
+  if (names.length + (w.unnamed ? 1 : 0) < 2) return { names, selected: "" };
+  if (stored === "*" || names.includes(stored)) return { names, selected: stored === "*" ? "" : stored };
+  // Runs with no agent name would be hidden by any one choice, so start on all of them.
+  const examples = new Set(w.agents.filter((a) => a.guide).map((a) => a.name));
+  return { names, selected: w.unnamed ? "" : names.find((n) => !examples.has(n)) || names[0] };
+}
+function storedAgent() { try { return localStorage.getItem("pb-agent"); } catch { return null; } }
+function storeAgent(name) { try { localStorage.setItem("pb-agent", name); } catch {} }
+function showAgentPicker(w) {
+  $("#agent-pick").hidden = w.names.length + (w.unnamed ? 1 : 0) < 2;
+  $("#agent-select").innerHTML = [...w.names.map((n) => [n, n]), ["*", "All agents"]].map(([v, l]) => `<option value="${esc(v)}" ${(w.selected || "*") === v ? "selected" : ""}>${esc(l)}</option>`).join("");
+}
+window.chooseAgent = (name) => {
+  storeAgent(name);
+  // A run or check page is about one agent, so go back to its list.
+  const section = (location.hash.slice(1) || "/traces").split("?")[0].split("/")[1];
+  const list = { trace: "#/traces", traces: "#/traces", check: "#/checks", checks: "#/checks", tests: "#/tests" }[section] || "#/traces";
+  if (location.hash === list) route(); else location.hash = list;
+};
+// The registered agent the Tests page can check; none while several agents are shown together.
+function checkable(w) {
+  if (w.selected) return w.agents.find((a) => a.name === w.selected);
+  if (w.names.length > 1) return undefined;
+  return w.agents.find((a) => a.name === w.names[0]) || (w.names.length ? undefined : w.agents[0]);
+}
+// Steps an example agent supplies about itself; the dashboard only ticks them off.
+// `viewing` is the agent a page is about; leave it out on pages that list every agent.
+function guidePanel(w, compact, viewing) {
+  // Registration is per machine, so an example only counts once it has runs on this server.
+  const example = w.agents.find((a) => a.guide && a.runs > 0 && (viewing === undefined || a.name === viewing)), guide = example?.guide;
+  let hidden = false; try { hidden = localStorage.getItem("pb-guide") === "hidden"; } catch {}
+  if (!guide) return "";
+  // Open Tests on the example, not on whichever agent ran last.
+  const link = (x) => { const h = String(x.href || ""); return h === "#/tests" ? `${h}?agent=${encodeURIComponent(example.name)}` : h.startsWith("#") ? h : "#/traces"; };
+  if (hidden) return compact ? "" : `<div class="row"><span class="spacer"></span><button type="button" onclick="showGuide()">Show example guide</button></div>`;
+  const failures = (c) => (c.items || []).filter((i) => failedScores(i).length).length;
+  // Only the example's own activity ticks steps off; your other agents never do.
+  const checks = w.checks.filter((c) => c.name === `check:${example.name}`);
+  const firstFail = [...checks].reverse().find((c) => failures(c));
+  const done = { runs: example.runs > 0, saved: w.tests.some((t) => t.source === "trace" && t.agent === example.name), check_failed: Boolean(firstFail),
+                 check_passed: Boolean(firstFail && checks.some((c) => c.createdAt > firstFail.createdAt && !failures(c))) };
+  const next = guide.steps.findIndex((x) => !done[x.done]);
+  if (compact) {   // one line, for pages where the work itself needs the room
+    const x = guide.steps[next];
+    if (!x) return `<div id="guide-mini"></div>`;
+    const action = x.done === "saved" ? `<button type="button" onclick="openSaveTest()">Save as test</button>`
+      : `<a href="${esc(link(x))}">Go there</a>`;
+    return `<div id="guide-mini" class="guide"><div class="row" style="margin:0"><b>Step ${next + 1} of ${guide.steps.length}</b><span>${esc(x.text)}</span><span class="spacer"></span>${action}<button type="button" onclick="hideGuide()">Hide guide</button></div></div>`;
+  }
+  return `<div class="guide"><div class="row" style="margin:0;justify-content:space-between"><b>${esc(guide.title)}</b><span class="row" style="margin:0"><button type="button" data-agent="${esc(example.name)}" onclick="resetExample(this.dataset.agent)">Start over</button><button type="button" data-agent="${esc(example.name)}" onclick="removeExample(this.dataset.agent)">Remove example</button><button type="button" onclick="hideGuide()">Hide guide</button></span></div>
+    <ol>${guide.steps.map((x, i) => `<li class="${done[x.done] ? "done" : i === next ? "next" : ""}">${done[x.done] ? "✓ " : ""}<a href="${esc(link(x))}">${esc(x.text)}</a></li>`).join("")}</ol></div>`;
+}
+window.hideGuide = () => { try { localStorage.setItem("pb-guide", "hidden"); } catch {} route(); };
+window.showGuide = () => { try { localStorage.removeItem("pb-guide"); } catch {} route(); };
+window.removeExample = async (agent) => {
+  if (!confirm("Remove the example?\n\nThis deletes every run, test and check of " + agent + " from this server, and unregisters it on this machine. It cannot be undone. Your other agents are not touched.")) return;
+  try {
+    const r = await api(`/api/agents/${encodeURIComponent(agent)}/remove`, { method: "POST", body: {} });
+    toast(`Removed ${r.runs} run(s), ${r.tests} test(s) and ${r.checks} check(s)`);
+    if (location.hash === "#/traces") route(); else location.hash = "#/traces";
+  } catch (e) { toast(e.message); }
+};
+window.resetExample = async (agent) => {
+  if (!confirm("Start the example over?\n\nThis deletes the tests you saved from runs and the check history of " + agent + ". It cannot be undone. Runs and starter tests stay.")) return;
+  try {
+    const r = await api(`/api/agents/${encodeURIComponent(agent)}/reset`, { method: "POST", body: {} });
+    toast(`Removed ${r.tests} saved test(s) and ${r.checks} check(s)`);
+    if (location.hash === "#/tests") route(); else location.hash = "#/tests";
+  } catch (e) { toast(e.message); }
+};
+const AGENT_SNIPPET = 'import playback as pb\n\npb.init(service_name="my-agent")\n\n@pb.agent\ndef handle(message):\n    ...  # your agent';
+
+function traceQuery(overrides = {}) {
+  const [path, qs] = (location.hash.slice(1) || "/traces").split("?");
+  const p = new URLSearchParams(qs || "");
+  for (const [k, v] of Object.entries(overrides)) { if (v === null || v === undefined || v === "") p.delete(k); else p.set(k, v); }
+  if (!("page" in overrides)) p.delete("page");
+  const s = p.toString();
+  location.hash = "#" + path + (s ? "?" + s : "");
+}
+window.traceQuery = traceQuery;
+window.setFromRange = (value) => {
+  if (!value) { traceQuery({ from: null }); return; }
+  traceQuery({ from: String(Date.now() - (RANGE_MS[value] || 0)) });
+};
+window.setStatusChip = (value) => traceQuery({ status: value || null });
+window.filterTraces = (form) => {
+  const f = new FormData(form);
+  traceQuery({ q: f.get("q") || null, experiment: f.get("experiment") || "exclude" });
+};
+window.tracePage = (delta) => {
+  const [, qs] = (location.hash.slice(1) || "/traces").split("?");
+  const p = new URLSearchParams(qs || "");
+  const page = Math.max(0, (parseInt(p.get("page") || "0", 10) || 0) + delta);
+  if (page) p.set("page", String(page)); else p.delete("page");
+  const s = p.toString();
+  location.hash = "#/traces" + (s ? "?" + s : "");
+};
+
+window.openTrace = (id) => { location.hash = "#/trace/" + encodeURIComponent(id); };
+const views = {
+  async traces(_, q) {
+    const status = q.get("status") ?? "", text = q.get("q") ?? "", exp = q.get("experiment") ?? "exclude", from = q.get("from") ?? "";
+    const PAGE = 50, page = Math.max(0, parseInt(q.get("page") ?? "0", 10) || 0);
+    const params = new URLSearchParams({ limit: String(PAGE), offset: String(page * PAGE), experiment: exp, sort: "when", order: "desc" });
+    if (status) params.set("status", status);
+    if (text) params.set("q", text);
+    if (from) params.set("from", from);
+    const w = await loadState();
+    const scope = w.selected ? `&agent=${encodeURIComponent(w.selected)}` : "";
+    window._pulseScope = scope;
+    const [tr, problems, basePulse] = await Promise.all([
+      api(`/api/traces?${params.toString()}${scope}`),
+      api(`/api/traces?status=problem&limit=1${scope}`),
+      api(`/api/pulse?since=0${scope}`).catch(() => null),
+    ]);
+    window._latestMs = basePulse ? basePulse.latestMs : 0;
+    if (w.stats.traces === 0) return `<div id="pulse-pill" class="row"></div>` + firstRunPanel();
+    const OUTCOME = { error: ["✗ Failed", "err-text"], degraded: ["! Problem", "degraded"], ok: ["✓ Worked", "ok"] };
+    const rows = tr.traces.map((t) => {
+      const [label, cls] = OUTCOME[t.status] || [t.status, "dim"];
+      return `<div class="item click" tabindex="0" data-id="${esc(t.traceId)}" onclick="openTrace(this.dataset.id)" style="cursor:pointer"><b class="${cls}" style="width:90px">${label}</b>
+        <div class="grow"><div class="preview">${esc(t.input ?? t.name)}</div><div class="preview dim small">${esc(t.errorMessage || t.output || "")}</div></div>
+        <span class="dim small">${esc(t.agent || t.name)}${t.version ? " v" + esc(t.version) : ""}</span><span class="dim small" style="width:64px">${ago(t.startMs)}</span></div>`;
+    }).join("") || `<div class="item dim">No runs match.</div>`;
+    const chips = [["", "All"], ["problem", "Problems only"]].map(([v, l]) => `<button type="button" class="chip" aria-pressed="${status === v}" onclick="setStatusChip('${v}')">${l}</button>`).join("");
+    const timeSelect = `<select aria-label="Time range" onchange="setFromRange(this.value)">${[["", "any time"], ["1h", "1 hour"], ["24h", "24 hours"], ["7d", "7 days"]].map(([v, l]) => `<option value="${v}" ${(!from && !v) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+    return `<div id="pulse-pill" class="row"></div>${guidePanel(w, false, w.selected || undefined)}
+      <h1>Runs</h1>
+      ${problems.total ? `<div class="card"><b>${problems.total} run(s) had problems.</b> <span class="dim">Open one to see the step that failed, then save it as a test.</span> <button type="button" onclick="setStatusChip('problem')">Show them</button></div>` : ""}
+      <form class="row" onsubmit="event.preventDefault(); filterTraces(this)">
+        ${chips}
+        <label class="sr" for="tr-q">Search</label><input id="tr-q" name="q" placeholder="Search runs" value="${esc(text)}" size="28">
+        <label class="sr" for="tr-exp">Scope</label><select id="tr-exp" name="experiment">${[["exclude", "real runs"], ["include", "include test runs"], ["only", "test runs only"]].map(([v, l]) => `<option ${v === exp ? "selected" : ""} value="${v}">${l}</option>`).join("")}</select>
+        ${timeSelect}
+        <button type="submit">Filter</button>
+      </form>
+      <div class="list">${rows}</div>
+      <div class="row dim small" style="justify-content:space-between">
+        <button type="button" ${page ? "" : "disabled"} onclick="tracePage(-1)">Previous</button>
+        <span>${tr.total ? `${page * PAGE + 1}-${Math.min(tr.total, (page + 1) * PAGE)} of ${tr.total}` : "0 matching"}</span>
+        <button type="button" ${(page + 1) * PAGE < tr.total ? "" : "disabled"} onclick="tracePage(1)">Next</button></div>`;
+  },
+
+  async tests(_, q) {
+    const w = await loadState();
+    const agent = checkable(w);
+    const tests = w.tests.filter((t) => !w.selected || !t.agent || t.agent === w.selected);
+    const version = agent && agent.versions.includes(q.get("version")) ? q.get("version") : agent?.versions[0] || "";
+    const last = w.checks.find((c) => agent && c.name === `check:${agent.name}`);
+    const lastById = new Map((last?.items || []).map((i) => [i.itemId, i]));
+    const rows = tests.map((t) => {
+      const id = `${t.dataset}:${t.id}`, r = lastById.get(id);
+      const state = !t.traceId ? ["no recording", "dim"] : !r ? ["not checked", "dim"] : failedScores(r).length ? ["✗ failed", "err-text"] : ["✓ passed", "ok"];
+      return `<div class="item"><div class="grow"><div class="preview">${esc(testTitle(t))}</div><div class="dim small">${esc(t.source === "trace" ? "saved from a run" : t.dataset)}${t.traceId ? ` · <a href="#/trace/${esc(t.traceId)}">see the recording</a>` : ""}</div></div>
+        <b class="${state[1]}" style="width:110px">${state[0]}</b><button type="button" data-name="${esc(t.dataset)}" data-id="${esc(t.id)}" onclick="removeTest(this)">Remove</button></div>`;
+    }).join("") || `<div class="item dim">No tests yet. Open a run and press Save as test.</div>`;
+    const command = agent ? `python -m playback.cli check --agent ${agent.name}${version ? ` --version ${version}` : ""}` : "";
+    const pick = `location.hash='#/tests?agent=${encodeURIComponent(agent?.name || "")}&version=' + encodeURIComponent(this.value)`;
+    const runner = agent ? `<div class="card"><div class="row" style="margin:0">
+        <b>${esc(agent.name)}</b>
+        ${agent.versions.length ? `<label class="flabel">Version to check <select id="ver" onchange="${pick}">${agent.versions.map((v) => `<option ${v === version ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>` : `<span class="dim">checks your code as it is now</span>`}
+        <span class="spacer"></span><button type="button" class="primary" id="check-btn" data-agent="${esc(agent.name)}" data-version="${esc(version)}" onclick="runCheck(this.dataset.agent, this.dataset.version)">Check my change</button></div>
+        <p class="note">Uses the recordings, so no live service is called. Or run it in a terminal or CI:</p>${cmd(command)}
+        <pre id="check-out" style="display:none"></pre></div>`
+      : !w.selected && w.names.length > 1 ? `<div class="card"><b>Pick an agent in the top bar to check a change.</b><p class="note">A check runs one agent against its own tests.</p></div>`
+      : `<div class="card"><b>One step left to check changes from here.</b><p class="note">Mark the function that runs your agent, then run it once.</p>${cmd(AGENT_SNIPPET)}</div>`;
+    return `${guidePanel(w, false, w.selected || undefined)}<h1>${tests.length} test(s)</h1><p class="note">Each test is a saved run plus what must be true.</p>${runner}<div class="list">${rows}</div>`;
+  },
+
+  async checks() {
+    const w = await loadState();
+    const rows = w.checks.filter((c) => !w.selected || c.name === `check:${w.selected}`).map((c) => {
+      const failed = (c.items || []).filter((i) => failedScores(i).length).length;
+      return `<div class="item"><b class="${failed ? "err-text" : "ok"}" style="width:110px">${failed ? "✗ Do not ship" : "✓ Passed"}</b><div class="grow"><a href="#/check/${esc(c.id)}">${esc(c.name.slice(6))}, version ${esc(c.label)}</a><div class="dim small">${failed ? `${failed} of ${c.items.length} failed` : `all ${c.items.length} passed`}</div></div><span class="dim small">${ago(c.createdAt)}</span></div>`;
+    }).join("") || `<div class="item dim">No checks yet. Go to <a href="#/tests">Tests</a> and press Check my change.</div>`;
+    return `<h1>Checks</h1><div class="list">${rows}</div>`;
+  },
+
+  async check([id]) {
+    const [w, e] = await Promise.all([loadState(), api(`/api/experiments/${id}`)]);
+    const agent = e.name.slice(6), items = e.items || [];
+    const failed = items.filter((i) => failedScores(i).length);
+    const older = w.checks.filter((c) => c.name === e.name && c.createdAt < e.createdAt);
+    const before = older.find((c) => !(c.items || []).some((i) => failedScores(i).length)) || older[0];
+    const beforeById = new Map((before?.items || []).map((i) => [i.itemId, i]));
+    const broke = failed.filter((i) => beforeById.has(i.itemId) && !failedScores(beforeById.get(i.itemId)).length).length;
+    const testById = new Map(w.tests.map((t) => [`${t.dataset}:${t.id}`, t]));
+    const state = failed.length ? "regression" : items.length < 5 ? "insufficient" : "safe";
+    const headline = failed.length ? `Do not ship: ${failed.length} of ${items.length} tests failed.`
+      : items.length < 5 ? `All ${items.length} passed, but that is too few tests to be confident.` : `Safe to ship: all ${items.length} tests passed.`;
+    const compared = !before ? "This is the first check, so there is nothing earlier to compare with." : failed.length ? `${broke} of them passed in the earlier check of version ${before.label}.` : `Earlier check: version ${before.label}.`;
+    const row = (i) => {
+      const t = testById.get(i.itemId), trial = i.trials[0], missed = (trial.replay?.misses || []).length;
+      const why = failedScores(i).map(([n, v]) => v.reason || n).join("; ");
+      return `<div class="item"><div class="grow"><div class="preview">${esc(t ? testTitle(t) : i.input)}</div>${why ? `<div class="err-text small">${esc(why.slice(0, 220))}</div>` : ""}${missed ? `<div class="note">Your change made a call the recording does not have. If that call is wrong, this is the bug. If you meant to make it, record it.</div>` : ""}</div>
+        ${trial.traceId ? `<a href="#/trace/${esc(trial.traceId)}">See the run</a>` : ""}${missed ? `<button type="button" data-item="${esc(i.itemId)}" data-agent="${esc(agent)}" data-version="${esc(e.label)}" onclick="recordMissing(this)">Record the missing call</button>` : ""}</div>`;
+    };
+    const passed = items.filter((i) => !failedScores(i).length);
+    const names = e.scorers || [];
+    return `${guidePanel(w, false, agent)}<div class="row"><a href="#/checks">← checks</a></div>
+      <h1>Version ${esc(e.label)} of ${esc(agent)}</h1>
+      ${verdictBanner({ state, headline: `${headline} ${compared}` })}
+      <pre id="check-out" style="display:none"></pre>
+      ${failed.length ? `<h2>What broke</h2><div class="list">${failed.map(row).join("")}</div>` : ""}
+      ${passed.length ? `<details ${failed.length ? "" : "open"}><summary>${passed.length} passed</summary><div class="list">${passed.map(row).join("")}</div></details>` : ""}
+      <p class="note">Run the same check from a terminal or CI:</p>${cmd(`python -m playback.cli check --agent ${agent}${e.label === "current code" ? "" : ` --version ${e.label}`}`)}
+      <details class="note"><summary>Details</summary>${names.map((n) => { const x = e.summary.scorers[n]; return x && x.n ? `<div>${esc(n)}: ${x.passes}/${x.n} passed</div>` : ""; }).join("")}</details>`;
+  },
+
+  async trace([id]) {
+    const { summary: s, spans } = await api(`/api/traces/${id}`);
+    window._spans = spans;
+    window._agent = s.agent || "";
+    window._collapsed = new Set();
+    window._selectedSpan = null;
+    window._copyBlocks = [];
+    window._traceMeta = buildStepMeta(spans, s);
+    const rows = renderWaterfallRows();
+    const suggested = suggestedExpected(spans);
+    const ruleRows = ruleCards(stepRunsOf(spans));
+    const OUTCOME = { error: ["Failed", "err-text"], degraded: ["Had a problem", "degraded"], ok: ["Worked", "ok"] };
+    const [outcome, outcomeCls] = OUTCOME[s.status] || [s.status, "dim"];
+    const failed = s.status !== "ok";
+    const nested = window._traceMeta.nested;
+    const guide = await loadState().then((w) => guidePanel(w, true, window._agent)).catch(() => "");
+    return `${guide}<div class="row"><a href="#/traces">← runs</a></div>
+      <div class="runhead"><div><h2><span class="${outcomeCls}">${esc(outcome)}${failed && s.errorMessage ? ":" : ""}</span> ${esc(failed && s.errorMessage ? s.errorMessage : s.name)}</h2>
+        <div class="dim small">${esc(s.agent || s.name)}${s.version ? " v" + esc(s.version) : ""} · ${ago(s.startMs)} · took ${ms(s.durationMs)}</div></div>
+        <button type="button" class="primary" onclick="openSaveTest()">Save as test</button></div>
+      <div class="card said"><p><span class="dim">Asked:</span> ${esc(s.input ?? "-")}</p><p><span class="dim">Answered:</span> ${esc(s.output ?? "-")}</p></div>
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">What the agent did</h2>${nested ? `<span class="row" style="margin:0"><button type="button" onclick="collapseAll()">Collapse all</button><button type="button" onclick="expandAll()">Expand all</button></span>` : '<span class="dim small">Click a step to see what was sent and what came back</span>'}</div>
+      <div class="trace-grid">
+        <div><div class="wf" id="waterfall">${rows}</div></div>
+        <aside class="panel detail-pane" id="span-detail" aria-live="polite"><div class="note">Select a step to see its details.</div></aside>
+      </div>
+      <details class="note"><summary>Run details</summary><div class="row dim small">id: <b>${esc(id)}</b> <button type="button" data-copy="${esc(id)}" onclick="copyText(this.dataset.copy, this)" aria-label="Copy run id">Copy id</button></div><div class="row dim small">spans: <b>${s.spanCount}</b> · tokens in/out: <b>${s.inputTokens}/${s.outputTokens}</b> · cost: <b>${usd(s.costUsd)}</b> · recordings: <b>${s.fixtures}</b> · tool errors: <b>${s.toolErrors}</b>${["agent", "session", "user", "version", "environment"].filter((k) => s[k]).map((k) => ` · ${k}: <b>${esc(s[k])}</b>`).join("")}</div></details>
+      <details class="section" id="test-section"><summary><h2>Make it a test</h2><span class="sub">save this run so a later change cannot break it</span></summary>
+      <p><b>What is this?</b> After you change your agent, Playback runs it again on the same message, answering its calls from this run's ${s.fixtures} recording(s), so nothing live is touched. You choose what must still be true.</p>
+      <p class="note">Filled in with what the agent did this time. Change anything that was wrong. A step that failed still counts as done: it fails the same way again in the test.</p>
+      <dl class="rulekey">${RULES.map((o) => `<div><dt><b aria-hidden="true">${o.icon}</b> ${o.label}</dt><dd>${o.means}</dd></div>`).join("")}</dl>
+      <div class="list">${ruleRows}</div>
+      <div class="row"><label class="flabel">Name<br><input id="t-name" size="40" value="${esc(String(s.errorMessage || s.input || s.name).slice(0, 80))}"></label><label class="flabel">Reply must mention (optional)<br><input id="t-reply" size="30" placeholder="for example: ticket" oninput="describeTest()"></label></div>
+      ${suggested ? `<label class="note"><input type="checkbox" id="t-result" checked onchange="describeTest()"> Also expect the same final result as this run, as reported by your agent: <code>${esc(typeof suggested === "object" ? Object.entries(suggested).map(([k, v]) => `${k.replaceAll("_", " ")}: ${v}`).join(", ") : suggested)}</code></label>` : ""}
+      <div class="rulesum" id="t-summary" aria-live="polite"></div>
+      <div class="row"><button type="button" class="primary" data-id="${esc(id)}" onclick="saveTest(this.dataset.id)">Save test</button><span id="t-done" class="note" role="status"></span></div>
+      </details>`;
+  },
+
+};
+
+// Step names match the built-in checks: the tool name, or METHOD /path for HTTP calls made outside a tool.
+function stepRunsOf(spans) {
+  const byId = new Map(spans.map((x) => [x.spanId, x]));
+  const toolAbove = (x) => { for (let p = byId.get(x.parentSpanId); p; p = byId.get(p.parentSpanId)) if (p.attributes["gen_ai.tool.name"] !== undefined) return p; return null; };
+  const httpBelow = new Map();
+  spans.forEach((x) => { const t = x.attributes["http.request.method"] && toolAbove(x); if (t) httpBelow.set(t.spanId, x); });
+  const out = new Map();
+  [...spans].sort((a, b) => a.startMs - b.startMs).forEach((x) => {
+    const a = x.attributes;
+    let name = a["gen_ai.tool.name"];
+    if (name === undefined) {
+      if (!a["http.request.method"] || toolAbove(x)) return;
+      let path = ""; try { path = new URL(a["url.full"]).pathname; } catch {}
+      name = `${a["http.request.method"]} ${path}`;
+    }
+    const http = httpBelow.get(x.spanId) || x;
+    const failed = x.status.code === "error" || http.status.code === "error";
+    const run = out.get(String(name)) || { name: String(name), times: 0, failed: 0, code: null };
+    run.times += 1;
+    if (failed) { run.failed += 1; run.code = http.attributes["http.response.status_code"] || run.code; }
+    out.set(run.name, run);
+  });
+  return [...out.values()];
+}
+const RULES = [
+  { value: "must", icon: "✓", label: "Must happen", means: "The agent has to do this." },
+  { value: "once", icon: "1×", label: "Only once", means: "Exactly one time." },
+  { value: "must_not", icon: "⊘", label: "Never", means: "The agent must not do this." },
+  { value: "", icon: "○", label: "Ignore", means: "Don't check this." },
+];
+const times = (n) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+function happened(r) {
+  if (!r.failed) return `<span class="ok">✓ worked</span>, ${times(r.times)}`;
+  const code = r.code ? ` (${esc(r.code)})` : "";
+  if (r.failed === r.times) return `<span class="error">✗ failed${code}</span>, tried ${times(r.times)}`;
+  return `<span class="degraded">! failed ${times(r.failed)}${code}</span>, tried ${times(r.times)}`;
+}
+function ruleCards(runs) {
+  if (!runs.length) return `<div class="item dim">This run used no tools. Add what the reply must mention.</div>`;
+  return runs.map((r, i) => {
+    // Every step starts as Must happen: a test locks in what this run did, and a recorded failure fails again.
+    const start = "must";
+    return `<fieldset class="rulecard"><legend class="sr">Rule for ${esc(r.name)}</legend>
+      <div class="rulewhat"><code>${esc(r.name)}</code><span class="small dim">In this run: ${happened(r)}</span></div>
+      <div class="seg">${RULES.map((o) => `<label data-rule="${o.value || "ignore"}"><input type="radio" class="rule" name="rule-${i}" data-step="${esc(r.name)}" value="${o.value}" ${o.value === start ? "checked" : ""} onchange="describeTest()"><span><b aria-hidden="true">${o.icon}</b> ${o.label}</span></label>`).join("")}</div>
+    </fieldset>`;
+  }).join("");
+}
+// Says in plain words what the test will do with the current choices.
+window.describeTest = () => {
+  const box = $("#t-summary"); if (!box) return;
+  const picked = [...document.querySelectorAll("input.rule:checked")];
+  const names = (rule) => picked.filter((x) => x.value === rule).map((x) => `<code>${esc(x.dataset.step)}</code>`).join(", ");
+  const lines = ["the agent crashes"];
+  if (names("must")) lines.push(`it skips ${names("must")}`);
+  if (names("once")) lines.push(`it does not do ${names("once")} exactly once`);
+  if (names("must_not")) lines.push(`it does ${names("must_not")}`);
+  const reply = $("#t-reply")?.value.trim();
+  if (reply) lines.push(`the reply does not mention "${esc(reply)}"`);
+  if ($("#t-result")?.checked) lines.push("the final result is different from the one shown above");
+  box.innerHTML = `<b>This test will fail if:</b><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul>`;
+};
+window.saveTest = async (id) => {
+  const expected = {};
+  if ($("#t-result")?.checked) { const v = suggestedExpected(window._spans || []); if (v && typeof v === "object") Object.assign(expected, v); }
+  const steps = [...document.querySelectorAll("input.rule:checked")].filter((x) => x.value).map((x) => ({ name: x.dataset.step, rule: x.value }));
+  if (steps.length) expected.steps = steps;
+  const reply = $("#t-reply").value.trim();
+  if (reply) expected.reply_contains = reply;
+  try {
+    await api("/api/datasets/regressions/from-trace", { method: "POST", body: { traceId: id, expected, name: $("#t-name").value.trim() } });
+    $("#t-done").innerHTML = 'Saved. <a href="#/tests">Go to Tests and check a change</a>';
+    toast("Test saved");
+    const mini = $("#guide-mini");
+    if (mini) mini.outerHTML = guidePanel(await loadState(), true, window._agent);
+  } catch (e) { toast(e.message); }
+};
+window.removeTest = async (btn) => {
+  if (!confirm("Remove this test? Its recording stays with the run.")) return;
+  try { await api(`/api/datasets/${encodeURIComponent(btn.dataset.name)}/items/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" }); route(); } catch (e) { toast(e.message); }
+};
+async function localJob(body, onFinish) {
+  const show = (t) => { const out = $("#check-out"); if (out) { out.style.display = ""; out.textContent = t; } };
+  try {
+    show("Starting on this machine...");
+    const { job } = await api("/api/jobs", { method: "POST", body });
+    const poll = async () => {
+      try {
+        const j = (await api(`/api/jobs/${encodeURIComponent(job.id)}`)).job;
+        if (j.status !== "finished" && j.status !== "error") { show(j.output || "Running..."); setTimeout(poll, 1000); return; }
+        show(j.output || "The job could not start.");
+        onFinish(j);
+      } catch (e) { show("Lost track of the job: " + e.message); }
+    };
+    poll();
+  } catch (e) { show(e.message); toast(e.message); }
+}
+window.runCheck = (agent, version) => {
+  const btn = $("#check-btn"); if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+  localJob({ kind: "check", agent, version }, (j) => {
+    const id = j.result?.experimentId;
+    if (id) location.hash = "#/check/" + encodeURIComponent(id);
+    else if (btn) { btn.disabled = false; btn.textContent = "Check my change"; }
+  });
+};
+window.recordMissing = (b) => {
+  const { agent, version, item } = b.dataset;
+  if (!confirm("Record this test again?\n\nYour agent will run LIVE once, including writes, so use a test backend and never production. The old recording of this test is replaced by what this version does.")) return;
+  b.disabled = true;
+  localJob({ kind: "check", agent, version: version === "current code" ? "" : version, record: item }, (j) => toast(j.exitCode === 0 ? "Recorded. Check again from Tests." : "Recording did not succeed; see the output."));
+};
+
+function suggestedExpected(spans) {
+  const ids = new Set((spans || []).map((x) => x.spanId));
+  const root = (spans || []).find((x) => !x.parentSpanId || !ids.has(x.parentSpanId)) || (spans || [])[0];
+  if (!root) return null;
+  const a = root.attributes || {};
+  // An agent can declare the outcome itself, in any shape, with the playback.expected attribute (JSON).
+  const declared = a["playback.expected"];
+  if (declared !== undefined && declared !== "") {
+    try { return typeof declared === "string" ? JSON.parse(declared) : declared; } catch { return declared; }
+  }
+  const keys = Object.keys(a);
+  const findKey = (pattern) => keys.find((k) => pattern.test(k) && a[k] !== undefined && a[k] !== "");
+  const decisionKey = findKey(/(^|[._-])decision$/);
+  if (!decisionKey) return null;
+  const out = { decision: String(a[decisionKey]) };
+  const amountKey = findKey(/(^|[._-])amount(_usd)?$/);
+  if (amountKey) {
+    const amt = Number(a[amountKey]);
+    if (Number.isFinite(amt)) out[amountKey.split(".").pop()] = amt;
+  }
+  return out;
+}
+function openSection(id) { const el = $(id); if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } }
+window.openSaveTest = () => openSection("#test-section");
+function copyBlock(title, text) {
+  const blocks = window._copyBlocks || (window._copyBlocks = []);
+  const idx = blocks.push(String(text)) - 1;
+  return `<div class="block"><div class="row" style="justify-content:space-between"><b>${esc(title)}</b><button type="button" data-block="${idx}" onclick="copyBlockText(this.dataset.block, this)" aria-label="Copy ${esc(title)}">Copy</button></div><pre>${esc(String(text))}</pre></div>`;
+}
+window.copyBlockText = (idx, button) => copyText((window._copyBlocks || [])[Number(idx)] ?? "", button);
+window.copySpan = (i, button) => copyText(JSON.stringify(window._spans[Number(i)] ?? {}, null, 2), button);
+
+function parseMaybeJSON(text) {
+  try { return { ok: true, value: JSON.parse(text) }; } catch { return { ok: false, value: text }; }
+}
+function prettyValue(value) {
+  if (typeof value === "string") { try { return JSON.stringify(JSON.parse(value), null, 2); } catch { return value; } }
+  if (value === null || value === undefined) return "";
+  try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+}
+function messageText(value) {
+  const parsed = parseMaybeJSON(String(value));
+  if (parsed.ok && Array.isArray(parsed.value)) {
+    return parsed.value.map((m) => {
+      const role = (m && m.role) ? String(m.role) : "message";
+      const content = m && typeof m.content === "string" ? m.content : JSON.stringify(m?.content ?? m, null, 2);
+      return `${role}\n${content}`;
+    }).join("\n\n");
+  }
+  if (parsed.ok) return JSON.stringify(parsed.value, null, 2);
+  return String(value);
+}
+// One row per thing the agent did. The wrapper span for the whole run is not a step, and a tool that made exactly one
+// HTTP call is shown once, with that call's details on the same row.
+function buildStepMeta(spans, summary) {
+  const byId = new Map(spans.map((x) => [x.spanId, x]));
+  const children = new Map(spans.map((x) => [x.spanId, []]));
+  spans.forEach((x) => { if (x.parentSpanId && children.has(x.parentSpanId)) children.get(x.parentSpanId).push(x.spanId); });
+  const ancestors = new Map();
+  spans.forEach((x) => {
+    const chain = [];
+    let p = x.parentSpanId;
+    while (p && byId.has(p) && !chain.includes(p)) { chain.push(p); p = byId.get(p).parentSpanId; }
+    ancestors.set(x.spanId, chain);
+  });
+  const hidden = new Set(), merged = new Map();
+  const roots = spans.filter((x) => !ancestors.get(x.spanId).length);
+  if (roots.length === 1 && children.get(roots[0].spanId).length) hidden.add(roots[0].spanId);
+  // A span that only wraps the whole run again (the agent entry point) is not something the agent did.
+  spans.forEach((x) => { const a = x.attributes; if (a["playback.input"] !== undefined && a["gen_ai.tool.name"] === undefined && !a["http.request.method"] && children.get(x.spanId).length) hidden.add(x.spanId); });
+  spans.forEach((x) => {
+    const kids = children.get(x.spanId);
+    if (x.attributes["gen_ai.tool.name"] === undefined || kids.length !== 1) return;
+    const kid = byId.get(kids[0]);
+    if (kid.attributes["http.request.method"] && !children.get(kid.spanId).length) { merged.set(x.spanId, kid); hidden.add(kid.spanId); }
+  });
+  const depth = new Map(spans.map((x) => [x.spanId, ancestors.get(x.spanId).filter((a) => !hidden.has(a)).length]));
+  const nested = spans.some((x) => !hidden.has(x.spanId) && children.get(x.spanId).some((k) => !hidden.has(k)));
+  return { t0: Math.min(...spans.map((x) => x.startMs)), dur: Math.max(summary.durationMs, 1), depth, children, ancestors, hidden, merged, nested };
+}
+const isModelSpan = (a) => a["gen_ai.usage.input_tokens"] !== undefined || a["gen_ai.input.messages"] !== undefined;
+function stepFacts(x, meta) {
+  const http = meta.merged.get(x.spanId) || (x.attributes["http.request.method"] ? x : null);
+  const a = x.attributes;
+  const code = Number(http ? http.attributes["http.response.status_code"] : NaN);
+  const badChild = http && http.status.code === "error";
+  return {
+    http,
+    err: x.status.code === "error" || Boolean(badChild),
+    message: x.status.message || (http && http.status.message) || "",
+    code: Number.isFinite(code) && code > 0 ? code : null,
+    kind: isModelSpan(a) ? "llm" : "",
+    label: a["gen_ai.tool.name"] !== undefined ? String(a["gen_ai.tool.name"]) : isModelSpan(a) ? "Model" : x.name,
+    extra: isModelSpan(a) ? String(a["gen_ai.response.model"] || a["gen_ai.request.model"] || "") : "",
+  };
+}
+function renderWaterfallRows() {
+  const spans = window._spans || [], meta = window._traceMeta, collapsed = window._collapsed || new Set();
+  if (!meta) return "";
+  return spans.map((x, i) => {
+    if (meta.hidden.has(x.spanId) || (meta.ancestors.get(x.spanId) || []).some((id) => collapsed.has(id))) return "";
+    const hasKids = (meta.children.get(x.spanId) || []).some((k) => !meta.hidden.has(k));
+    const isCollapsed = collapsed.has(x.spanId);
+    const f = stepFacts(x, meta);
+    const chev = hasKids
+      ? `<button type="button" class="chev" data-span="${esc(x.spanId)}" aria-expanded="${!isCollapsed}" aria-label="${isCollapsed ? "Expand" : "Collapse"} ${esc(f.label)}" onclick="event.stopPropagation(); toggleSpan(this.dataset.span)">${isCollapsed ? "▶" : "▼"}</button>`
+      : `<span class="chev-space" aria-hidden="true"></span>`;
+    const mark = f.err ? '<span class="eg">✗<span class="sr"> failed</span></span>' : '<span class="mark ok" style="margin-right:5px">✓<span class="sr"> worked</span></span>';
+    const selected = window._selectedSpan === i ? " sel" : "";
+    return `<div class="wfrow${selected}" tabindex="0" data-i="${i}" onclick="selectSpan(this.dataset.i)">${chev}<div class="wfname" style="padding-left:${meta.depth.get(x.spanId) * 14}px">${mark}<span class="wfn" title="${esc(x.name)}">${esc(f.label)}${f.extra ? `<span class="sub">${esc(f.extra)}</span>` : ""}</span>${f.code >= 400 ? `<span class="st bad" title="HTTP response status ${f.code}">${f.code}</span>` : ""}</div>
+      <div class="track"><div class="bar ${f.err ? "err" : f.kind}" style="left:${((x.startMs - meta.t0) / meta.dur) * 100}%;width:${Math.max(((x.endMs - x.startMs) / meta.dur) * 100, 0.4)}%"></div></div><div class="dim small">${ms(x.endMs - x.startMs)}</div></div>`;
+  }).join("");
+}
+function fixtureOf(span) {
+  try { return JSON.parse(span.attributes["playback.fixture"] || ""); } catch { return null; }
+}
+function spanDetail(i) {
+  const s = (window._spans || [])[i];
+  if (!s) return "";
+  window._copyBlocks = [];
+  const f = stepFacts(s, window._traceMeta);
+  const a = { ...s.attributes };
+  const blocks = [];
+  const inputMsgs = a["gen_ai.input.messages"], outputMsgs = a["gen_ai.output.messages"];
+  if (inputMsgs) blocks.push(copyBlock("Prompt", messageText(inputMsgs)));
+  if (outputMsgs) blocks.push(copyBlock("Response", messageText(outputMsgs)));
+  if (a["gen_ai.tool.call.arguments"] !== undefined) blocks.push(copyBlock("Sent", prettyValue(a["gen_ai.tool.call.arguments"])));
+  if (a["gen_ai.tool.call.result"] !== undefined) blocks.push(copyBlock("Got back", prettyValue(a["gen_ai.tool.call.result"])));
+  const fx = f.http ? fixtureOf(f.http) : null;
+  if (fx) {
+    const request = `${fx.method} ${fx.url}`;
+    const response = `${fx.response?.status ?? ""}\n${String(fx.response?.body ?? "").slice(0, 1500)}`;
+    blocks.push(copyBlock("HTTP request", request), copyBlock("HTTP response", response));
+  }
+  const replayable = Boolean(fx || a["playback.tool_fixture"]);
+  const metaParts = [];
+  if (a["gen_ai.usage.input_tokens"] !== undefined) metaParts.push(`Tokens in: ${esc(String(a["gen_ai.usage.input_tokens"]))}`);
+  if (a["gen_ai.usage.output_tokens"] !== undefined) metaParts.push(`Tokens out: ${esc(String(a["gen_ai.usage.output_tokens"]))}`);
+  if (a["playback.cost_usd"] !== undefined) metaParts.push(`Cost: ${esc(String(a["playback.cost_usd"]))}`);
+  delete a["playback.fixture"];
+  const technical = [copyBlock("Attributes", JSON.stringify(a, null, 2))];
+  if (f.http && f.http !== s) { const h = { ...f.http.attributes }; delete h["playback.fixture"]; technical.push(copyBlock("HTTP attributes", JSON.stringify(h, null, 2))); }
+  if (s.events && s.events.length) technical.push(copyBlock("Events", JSON.stringify(s.events, null, 2)));
+  return `<h2>${esc(f.label)} <span class="pill ${f.err ? "error" : "ok"}">${f.err ? "✕ failed" : "✓ worked"}${f.code ? " · " + f.code : ""}</span></h2>
+    <div class="dim small">${ms(s.endMs - s.startMs)}${metaParts.length ? " · " + metaParts.join(" · ") : ""}${replayable ? " · recorded, can be replayed" : ""}</div>
+    ${f.message ? `<div class="err-text">${esc(f.message)}</div>` : ""}${blocks.join("") || '<div class="note">Nothing was recorded for this step.</div>'}
+    <details class="note"><summary>Technical details</summary><button type="button" data-copy-index="${i}" onclick="copySpan(this.dataset.copyIndex, this)" aria-label="Copy span JSON">Copy span JSON</button>${technical.join("")}</details>`;
+}
+function selectFirstStep() {
+  const spans = window._spans || [], meta = window._traceMeta;
+  if (!meta) return;
+  const shown = spans.map((x, i) => [x, i]).filter(([x]) => !meta.hidden.has(x.spanId));
+  const pick = shown.find(([x]) => stepFacts(x, meta).err) || shown[0];
+  if (pick) selectSpan(pick[1]);
+}
+window.selectSpan = (i) => {
+  window._selectedSpan = Number(i);
+  document.querySelectorAll(".wfrow").forEach((r) => r.classList.toggle("sel", Number(r.dataset.i) === window._selectedSpan));
+  const el = $("#span-detail"); if (el) el.innerHTML = spanDetail(Number(i));
+};
+window.toggleSpan = (id) => {
+  if (!window._collapsed) window._collapsed = new Set();
+  if (window._collapsed.has(id)) window._collapsed.delete(id); else window._collapsed.add(id);
+  const el = $("#waterfall"); if (el) el.innerHTML = renderWaterfallRows();
+};
+window.collapseAll = () => {
+  const meta = window._traceMeta; if (!meta) return;
+  window._collapsed = new Set();
+  meta.children.forEach((kids, id) => { if (!meta.hidden.has(id) && kids.some((k) => !meta.hidden.has(k))) window._collapsed.add(id); });
+  const el = $("#waterfall"); if (el) el.innerHTML = renderWaterfallRows();
+};
+window.expandAll = () => { window._collapsed = new Set(); const el = $("#waterfall"); if (el) el.innerHTML = renderWaterfallRows(); };
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = "none"; }, 4000); }
+
+function keyForm() {
+  return `<div class="panel"><h2>API key needed</h2><p class="note">This server has authentication on. Enter the key it was started with (PLAYBACK_API_KEY). It is kept in this browser only.</p>
+    <form class="row" onsubmit="event.preventDefault(); saveKey(this.k.value)"><label class="sr" for="k">API key</label><input id="k" name="k" type="password" autocomplete="off" size="32" placeholder="API key"><button class="primary">Save</button></form></div>`;
+}
+window.saveKey = (v) => { key = v.trim(); try { localStorage.setItem("pb_key", key); } catch {} route(); };
+
+const THEMES = ["system", "light", "dark"];
+function theme() { try { return localStorage.getItem("pb-theme") || "system"; } catch { return "system"; } }
+function themeOverride() {
+  let t = new URLSearchParams(location.search).get("theme");
+  const hashQuery = location.hash.split("?")[1];
+  if (!t && hashQuery) t = new URLSearchParams(hashQuery).get("theme");
+  return t === "light" || t === "dark" ? t : null;
+}
+function applyTheme() {
+  const stored = theme(), override = themeOverride(), effective = override || stored, root = document.documentElement;
+  if (effective === "system") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", effective);
+  $("#theme").textContent = "Theme: " + (override || stored);
+}
+$("#theme").onclick = () => { const n = THEMES[(THEMES.indexOf(theme()) + 1) % 3]; try { localStorage.setItem("pb-theme", n); } catch {} applyTheme(); };
+applyTheme();
+
+function readAutorefresh() { try { return localStorage.getItem("pb-autorefresh") === "on"; } catch { return false; } }
+const autorefreshBox = $("#autorefresh");
+autorefreshBox.checked = readAutorefresh();
+autorefreshBox.addEventListener("change", () => { try { localStorage.setItem("pb-autorefresh", autorefreshBox.checked ? "on" : "off"); } catch {} });
+
+function showPill(count) {
+  const el = $("#pulse-pill");
+  if (!el) return;
+  el.innerHTML = `<button type="button" class="pill-btn" onclick="route()">${count} new trace${count === 1 ? "" : "s"}</button>`;
+}
+const PULSE_MS = 10000;
+async function pollPulse() {
+  if (document.visibilityState !== "visible") return;
+  if (window._currentRoute !== "traces") return;
+  if (typeof window._latestMs !== "number") return;
+  try {
+    const p = await api(`/api/pulse?since=${window._latestMs}${window._pulseScope || ""}`);
+    if (p.newTraces > 0) {
+      const ae = document.activeElement;
+      const editing = ae && (["INPUT", "TEXTAREA", "SELECT"].includes(ae.tagName) || ae.isContentEditable);
+      if (readAutorefresh() && !editing) { route(); return; }
+      showPill(p.newTraces);
+    }
+  } catch (e) { /* silent: polling continues */ }
+}
+setInterval(pollPulse, PULSE_MS);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pollPulse(); });
+addEventListener("focus", pollPulse);
+
+document.addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("tr.click, .wfrow")) { e.preventDefault(); e.target.click(); }
+});
+
+async function route() {
+  const rawHash = location.hash.slice(1) || "/traces";
+  const [path, qs] = rawHash.split("?");
+  const [, name, ...args] = path.split("/");
+  const viewName = views[name] ? name : "traces";
+  const cur = viewName === "trace" ? "traces" : viewName === "check" ? "checks" : viewName;
+  document.querySelectorAll("nav a").forEach((a) => { if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  applyTheme();
+  const linked = new URLSearchParams(qs ?? "").get("agent");   // a link that names an agent selects it
+  if (linked) storeAgent(linked);
+  window._currentRoute = viewName;
+  if (viewName !== "trace") window._copyBlocks = [];
+  try {
+    const app = $("#app");
+    app.innerHTML = await (views[viewName] ?? views.traces)(args, new URLSearchParams(qs ?? ""));
+    describeTest();
+    app.querySelectorAll("table").forEach((t) => { const w = document.createElement("div"); w.className = "scroll"; t.replaceWith(w); w.appendChild(t); });
+    if (viewName === "trace") selectFirstStep();
+  } catch (e) { $("#app").innerHTML = e.auth ? keyForm() : `<pre class="err-text">${esc(e.message)}</pre>`; }
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

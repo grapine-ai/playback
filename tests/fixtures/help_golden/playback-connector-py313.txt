@@ -1,0 +1,33 @@
+usage: playback-connector [-h] [--server SERVER] [--key KEY]
+                          --config NAME=PATH [--name NAME] [--no-output]
+                          [--log-wire] [--once]
+
+Connect the customer's environment to the Playback app and run its jobs.
+
+The app never runs your agent. A connector sits next to your code (laptop, CI machine, a container), connects OUT to
+the app over HTTPS with a project API key (scope write), picks up jobs people start from the UI (replay a run, replay
+or record a dataset, run an experiment against a baseline), runs them with the same `playback-eval` commands you would
+type, streams the output back, and reports the result. Nothing connects in to your machine.
+
+    playback-connector --server https://your-app --key pb_... --config refund-desk=eval_config.py
+    playback-connector --config refund-desk=eval_config.py --name ci-box-1 --no-output --log-wire
+
+Server and key: --server / --key, or PLAYBACK_INGEST_URL / PLAYBACK_API_KEY (and .env, like every command).
+Only the eval configs named with --config can be run: a job names a config, never a file path or code.
+Each job runs as its own process (`python -m playback.cli ...`) in the folder you start the connector from.
+
+What is sent to the app is listed in DATA_WE_RECEIVE.md. Two switches control it:
+  --no-output   do not send the job's console output (the app shows "output not shared"); results are still reported
+  --log-wire    print every request this connector makes, with its body, to stderr before it is sent
+Console output that IS sent has obvious secrets (API keys, bearer tokens, passwords in URLs) masked first.
+
+options:
+  -h, --help          show this help message and exit
+  --server SERVER
+  --key KEY
+  --config NAME=PATH  an eval config this connector may run, e.g. refund-
+                      desk=eval_config.py (repeatable)
+  --name NAME
+  --no-output         do not send the job's console output to the app
+  --log-wire          print every request to the app (with its body) to stderr
+  --once              run at most one job, then exit (for CI and tests)

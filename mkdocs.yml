@@ -1,0 +1,159 @@
+site_name: Playback documentation
+site_url: https://docs.getplayback.dev/
+site_description: Self-hosted tracing, tool and HTTP record/replay, statistically sound experiments and monitoring for LLM agents.
+repo_url: https://github.com/grapine-ai/playback
+repo_name: grapine-ai/playback
+edit_uri: edit/main/docs-site/
+docs_dir: docs-site
+site_dir: site
+copyright: Copyright {year} Grapine Intelligence. Licensed under Apache-2.0.
+strict: true
+hooks:
+  - scripts/run_transcripts.py
+  - scripts/copyright_year.py
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+theme:
+  name: material
+  font: false
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: playback-light
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: playback-dark
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: Switch to light mode}
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.action.edit
+
+extra_css:
+  - assets/css/fonts.css
+  - assets/css/extra.css
+
+extra:
+  version:
+    provider: mike
+  generator: false
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [., ../playback-connector]
+          options:
+            docstring_style: google
+            show_root_heading: true
+            show_root_full_path: false
+            heading_level: 2
+            members_order: source
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            show_if_no_docstring: false
+            show_source: false
+            docstring_section_style: table
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: [".", "..", "docs-site"]
+      check_paths: true
+  - pymdownx.superfences:
+      relaxed_headers: true
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install: getting-started/install.md
+      - Quickstart (5 minutes): getting-started/quickstart.md
+      - Refund-desk walkthrough: getting-started/walkthrough.md
+  - Concepts:
+      - How Playback works: concepts/overview.md
+      - Recording and fixtures: concepts/recording.md
+      - Replay: concepts/replay.md
+      - Experiments and statistics: concepts/experiments.md
+      - Gates and CI: concepts/gates.md
+      - Datasets: concepts/datasets.md
+      - Monitors and suggestions: concepts/monitors.md
+  - Guides:
+      - Add Playback to your agent: guides/add-to-your-agent.md
+      - Instrument your agent: guides/instrument-your-agent.md
+      - Local dashboard: guides/dashboard.md
+      - From failing run to passing regression test: guides/first-regression-test.md
+      - Gate a pull request in CI: guides/ci-gating.md
+      - Use any OpenAI-compatible model: guides/model-providers.md
+      - Build a dataset from real runs: guides/datasets-from-runs.md
+      - Troubleshooting: guides/troubleshooting.md
+  - Connector:
+      - Playback Connector: connector/index.md
+      - How the connector works: connector/how-it-works.md
+      - Data we receive: connector/data-we-receive.md
+      - Connector security: connector/security.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - Wire protocol: reference/wire-protocol.md
+      - Exit codes: reference/exit-codes.md
+      - Command line:
+          # BEGIN GENERATED NAV: cli
+          - Overview: reference/cli/index.md
+          - playback-connector: reference/cli/playback-connector.md
+          - playback-eval:
+              - Overview: reference/cli/playback-eval.md
+              - check: reference/cli/playback-eval-check.md
+              - compare: reference/cli/playback-eval-compare.md
+              - dataset: reference/cli/playback-eval-dataset.md
+              - list: reference/cli/playback-eval-list.md
+              - replay: reference/cli/playback-eval-replay.md
+              - run: reference/cli/playback-eval-run.md
+          - playback-server: reference/cli/playback-server.md
+          # END GENERATED NAV: cli
+      - Python API:
+          - Python API: reference/api/index.md
+          - Tracing: reference/api/tracing.md
+          - Recording and replay: reference/api/recording.md
+          - Experiments: reference/api/evals.md
+          - Local server: reference/api/server.md
+          - Connector: reference/api/connector.md
+  - About:
+      - Changelog: about/changelog.md
+      - License: about/license.md
+      - Security policy: about/security.md
+      - Contributing: about/contributing.md
+      - Contributing to the docs: CONTRIBUTING-DOCS.md
