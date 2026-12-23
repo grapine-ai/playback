@@ -53,7 +53,7 @@ jobs:
           DOCS_LLM_URL: ${{ vars.DOCS_LLM_URL }}
           DOCS_LLM_MODEL: ${{ vars.DOCS_LLM_MODEL }}
           DOCS_LLM_API_KEY: ${{ secrets.DOCS_LLM_API_KEY }}
-      - uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           path: playback
           token: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
