@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-labelledby="loop-title loop-desc">
+  <title id="loop-title">The Playback loop</title>
+  <desc id="loop-desc">A run is traced in the agent; HTTP and non-HTTP tool calls are recorded as fixtures; experiments replay fixtures while the model stays live; CI gates compare pass rates and per-scorer regressions; monitors watch production errors, drift and latency outliers.</desc>
+  <style><![CDATA[
+    :root {
+      --surface:#FFFFFF;
+      --surface-2:#F0F0EB;
+      --line:rgba(10,11,13,.20);
+      --text:#0E1013;
+      --muted:#47505C;
+      --replay:#067780;
+      --rec:#C8402C;
+      --live:#1F6FD1;
+      --warn:#9A6200;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface:#111318;
+        --surface-2:#171A21;
+        --line:rgba(255,255,255,.16);
+        --text:#E9EBEE;
+        --muted:#A2AAB5;
+        --replay:#2DD4D8;
+        --rec:#FF6B57;
+        --live:#6CB4FF;
+        --warn:#F5B94A;
+      }
+    }
+    .box { fill:var(--surface-2, #F0F0EB); stroke:var(--line, rgba(10,11,13,.2)); stroke-width:1.5; }
+    .accent { stroke-width:4; fill:none; }
+    .title { fill:var(--text, #0E1013); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:14px; font-weight:600; text-anchor:middle; }
+    .small { fill:var(--muted, #47505C); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:10px; text-anchor:middle; }
+    .live { fill:var(--live, #1F6FD1); font-family:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size:11px; font-weight:600; text-anchor:middle; }
+    .arrow { fill:none; stroke:var(--muted, #47505C); stroke-width:1.75; marker-end:url(#arrowhead); }
+    #arrowhead path { fill:var(--muted, #47505C); }
+  ]]></style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" fill="var(--muted, #47505C)"/>
+    </marker>
+  </defs>
+
+  <!-- stage boxes -->
+  <g>
+    <rect class="box" x="20" y="48" width="128" height="74" rx="10"/>
+    <rect class="accent" x="20" y="56" width="4" height="58" rx="2" stroke="var(--replay, #067780)"/>
+    <text class="title" x="84" y="88">Trace</text>
+    <text class="small" x="84" y="108">spans in the agent</text>
+  </g>
+  <g>
+    <rect class="box" x="168" y="48" width="128" height="74" rx="10"/>
+    <rect class="accent" x="168" y="56" width="4" height="58" rx="2" stroke="var(--rec, #C8402C)"/>
+    <text class="title" x="232" y="88">Record</text>
+    <text class="small" x="232" y="108">HTTP and tool fixtures</text>
+  </g>
+  <g>
+    <rect class="box" x="316" y="48" width="128" height="74" rx="10"/>
+    <rect class="accent" x="316" y="56" width="4" height="58" rx="2" stroke="var(--replay, #067780)"/>
+    <text class="title" x="380" y="82">Replay and</text>
+    <text class="title" x="380" y="99">experiment</text>
+    <text class="small" x="380" y="115">fixtures served in trials</text>
+  </g>
+  <g>
+    <rect class="box" x="464" y="48" width="128" height="74" rx="10"/>
+    <rect class="accent" x="464" y="56" width="4" height="58" rx="2" stroke="var(--warn, #9A6200)"/>
+    <text class="title" x="528" y="88">Gate CI</text>
+    <text class="small" x="528" y="108">thresholds and regressions</text>
+  </g>
+  <g>
+    <rect class="box" x="612" y="48" width="128" height="74" rx="10"/>
+    <rect class="accent" x="612" y="56" width="4" height="58" rx="2" stroke="var(--warn, #9A6200)"/>
+    <text class="title" x="676" y="88">Monitor</text>
+    <text class="small" x="676" y="108">errors, drift, outliers</text>
+  </g>
+
+  <!-- forward arrows -->
+  <path class="arrow" d="M148,85 L166,85"/>
+  <path class="arrow" d="M296,85 L314,85"/>
+  <path class="arrow" d="M444,85 L462,85"/>
+  <path class="arrow" d="M592,85 L610,85"/>
+
+  <!-- return arrow -->
+  <path class="arrow" d="M676,122 L676,215 L84,215 L84,124"/>
+  <text class="small" x="380" y="205">next run</text>
+
+  <!-- labels and the live-model note -->
+  <text class="small" x="84" y="142">agent process</text>
+  <text class="small" x="232" y="142">agent process</text>
+  <text class="small" x="380" y="142">CLI and server</text>
+  <text class="small" x="528" y="142">CI gate</text>
+  <text class="small" x="676" y="142">server and dashboard</text>
+  <text class="live" x="380" y="174">Model call stays live (never recorded or replayed)</text>
+</svg>

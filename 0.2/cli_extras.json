@@ -1,0 +1,239 @@
+{
+  "playback-eval": {
+    "summary": "Run experiments, record fixtures, manage datasets and gate CI.",
+    "exit_codes": {
+      "0": "ok",
+      "1": "gate failed (threshold or significant regression)",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "List experiments through a local server",
+        "command": "playback-eval --server http://localhost:4318 --key pb_dev list"
+      },
+      {
+        "title": "Show global options",
+        "command": "playback-eval --help"
+      }
+    ],
+    "notes": [
+      "The server URL falls back to PLAYBACK_INGEST_URL, then http://localhost:4318.",
+      "The API key falls back to PLAYBACK_API_KEY, then pb_dev.",
+      "A .env file in the current folder is loaded before options are resolved."
+    ],
+    "see_also": [
+      "reference/exit-codes.md",
+      "reference/configuration.md",
+      "guides/ci-gating.md"
+    ]
+  },
+  "playback-eval run": {
+    "summary": "Run an experiment in replay mode or live and optionally gate the result.",
+    "exit_codes": {
+      "0": "ok",
+      "1": "gate failed (threshold or significant regression)",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "Run an experiment with a gate",
+        "command": "playback-eval run eval_config.py --label candidate --fail-on-regression --min accuracy=0.9"
+      },
+      {
+        "title": "Run an experiment live with trials",
+        "command": "playback-eval run eval_config.py --live --trials 3"
+      }
+    ],
+    "notes": [
+      "Replay runs reuse recorded fixtures; live runs call the agent and record new traces.",
+      "Per-scorer thresholds are passed as SCORER=RATE values.",
+      "Use the JSON output option in CI when another tool consumes the result."
+    ],
+    "see_also": [
+      "concepts/experiments.md",
+      "guides/ci-gating.md",
+      "reference/exit-codes.md"
+    ]
+  },
+  "playback-eval replay": {
+    "summary": "Replay one recorded run against an eval config.",
+    "exit_codes": {
+      "0": "ok",
+      "1": "gate failed",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "Replay a recorded trace",
+        "command": "playback-eval replay trace_0123abcd eval_config.py --label replay-check --set variant=v2"
+      },
+      {
+        "title": "Replay a trace against a dataset item",
+        "command": "playback-eval replay trace_0123abcd eval_config.py --item refund-desk:item-1"
+      }
+    ],
+    "notes": [
+      "A replay needs a trace whose root span recorded playback.input.",
+      "Replays run in replay mode only, so the agent itself is not called."
+    ],
+    "see_also": [
+      "concepts/replay.md",
+      "concepts/recording.md",
+      "reference/exit-codes.md"
+    ]
+  },
+  "playback-eval dataset": {
+    "summary": "Push, record or list datasets.",
+    "exit_codes": {
+      "0": "ok",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "List datasets",
+        "command": "playback-eval dataset list"
+      },
+      {
+        "title": "Record a dataset from live runs",
+        "command": "playback-eval dataset record refund-desk eval_config.py --only item-1,item-2"
+      },
+      {
+        "title": "Push a dataset file",
+        "command": "playback-eval dataset push refund-desk items.json"
+      }
+    ],
+    "notes": [
+      "Record runs each item live once and attaches the recorded trace as its fixture.",
+      "Push accepts a JSON list of items or an object with an items key."
+    ],
+    "see_also": [
+      "concepts/datasets.md",
+      "guides/datasets-from-runs.md"
+    ]
+  },
+  "playback-eval compare": {
+    "summary": "Compare two experiments.",
+    "exit_codes": {
+      "0": "ok",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "Compare a baseline and a candidate",
+        "command": "playback-eval compare exp_baseline123 exp_candidate456"
+      }
+    ],
+    "notes": [
+      "The comparison reports per-scorer differences and significant regressions."
+    ],
+    "see_also": [
+      "concepts/experiments.md",
+      "reference/exit-codes.md"
+    ]
+  },
+  "playback-eval list": {
+    "summary": "List experiments recorded on the server.",
+    "exit_codes": {
+      "0": "ok",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "List experiments",
+        "command": "playback-eval list"
+      },
+      {
+        "title": "Filter by experiment name",
+        "command": "playback-eval list --name refund-desk"
+      }
+    ],
+    "notes": [
+      "Each row shows the experiment ID, name, label, dataset version, mode and scorer scores."
+    ],
+    "see_also": [
+      "concepts/experiments.md"
+    ]
+  },
+  "playback-server": {
+    "summary": "Run the local Playback server with OTLP/JSON ingest, REST API and dashboard.",
+    "exit_codes": {
+      "0": "normal shutdown",
+      "1": "the requested port is already in use or startup failed"
+    },
+    "examples": [
+      {
+        "title": "Start the server on a custom port",
+        "command": "playback-server --port 4318 --data-dir ./data"
+      },
+      {
+        "title": "Run in memory without normal output",
+        "command": "playback-server --memory --quiet"
+      }
+    ],
+    "notes": [
+      "The host falls back to HOST, then 127.0.0.1.",
+      "The port falls back to PORT, then 4318.",
+      "The data directory falls back to PLAYBACK_DATA_DIR, then ./data.",
+      "The API key falls back to PLAYBACK_API_KEY; when set, every request must present it.",
+      "A .env file in the current folder is loaded after options are parsed."
+    ],
+    "see_also": [
+      "reference/configuration.md",
+      "guides/ci-gating.md"
+    ]
+  },
+  "playback-connector": {
+    "summary": "Connect a machine to the Playback app and run the jobs it claims.",
+    "exit_codes": {
+      "0": "normal shutdown",
+      "2": "usage or configuration error"
+    },
+    "examples": [
+      {
+        "title": "Run one job and exit",
+        "command": "playback-connector --server https://playback.example --key pb_project_key --config refund-desk=eval_config.py --once"
+      },
+      {
+        "title": "Register two configs without sharing job output",
+        "command": "playback-connector --config refund-desk=eval_config.py --config billing=eval_config.py --no-output --log-wire"
+      }
+    ],
+    "notes": [
+      "The server URL falls back to PLAYBACK_INGEST_URL, then http://localhost:4318.",
+      "An API key with scope write is required; it falls back to PLAYBACK_API_KEY.",
+      "The connector name defaults to the machine hostname.",
+      "A .env file in the current folder is loaded before options are resolved.",
+      "Console output that is sent has obvious secrets masked first."
+    ],
+    "see_also": [
+      "connector/index.md",
+      "connector/how-it-works.md"
+    ]
+  },
+  "playback-eval check": {
+    "summary": "Run every recorded test against an agent registered with @pb.agent.",
+    "exit_codes": {
+      "0": "every test passed",
+      "1": "at least one test failed",
+      "2": "usage or runtime error"
+    },
+    "examples": [
+      {
+        "title": "Check the current code",
+        "command": "playback-eval check"
+      },
+      {
+        "title": "Check one declared version",
+        "command": "playback-eval check --agent refund-desk --version 2.4.0"
+      }
+    ],
+    "notes": [
+      "Tests replay their recordings, so no live backend is called.",
+      "Tests without a recording are skipped."
+    ],
+    "see_also": [
+      "reference/exit-codes.md",
+      "guides/ci-gating.md"
+    ]
+  }
+}

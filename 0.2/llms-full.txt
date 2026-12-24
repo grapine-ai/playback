@@ -1,0 +1,2789 @@
+# Playback documentation
+
+> Self-hosted tracing, tool and HTTP record/replay, statistically sound experiments and monitoring for LLM agents.
+
+# Contributing to the docs
+
+Every documentation change is checked before it merges, drafted automatically when code changes on `main`, and published only after the same checks pass again.
+
+## Check locally
+
+Install the pinned documentation toolchain and run the ordered gate runner from the repository root:
+
+```bash
+python -m pip install -r requirements-docs.txt
+bash scripts/docs_check_local.sh
+```
+
+`scripts/docs_check_local.sh` uses the `python` on your `PATH`; set `PYTHON` to point at another interpreter when your documentation environment is not activated. It stops with a clear message when `mkdocs` cannot be imported. Optional external tools are skipped with a visible notice when they are absent: `lychee` for offline link checks, `codespell` for spelling, and `pa11y` for the browser accessibility pass, where the accessibility script falls back to built-in HTML checks.
+
+The gates cover docstrings, generated command-line reference pages, environment-variable documentation, AI reader files, executable transcripts, colour contrast, shared-script copies, a strict MkDocs build, page rules, internal links, spelling and accessibility. `mkdocs build --strict` runs before the page rules so the built site can be scanned for external asset hosts.
+
+Do not edit generated files by hand. The command-line reference pages under `docs-site/reference/cli/` come from the real argument parsers; regenerate them with `python scripts/gen_cli_docs.py` and check them with `python scripts/gen_cli_docs.py --check`. The AI reader files `docs-site/llms.txt` and `docs-site/llms-full.txt` come from `python scripts/gen_llms_txt.py`; `--check` fails when they are stale. The public surface snapshot `docs-site/.surface.json` comes from `python scripts/docs_sync.py snapshot`.
+
+## What runs on a pull request
+
+The `docs-check` workflow runs on every pull request, as a callable workflow and by manual dispatch, with read-only `contents` permission. It checks out the SDK and its sibling repositories, installs the pinned documentation requirements, and runs the deterministic gates in a fixed order: docstring coverage, CLI reference currency, environment-variable documentation, AI reader currency, transcripts, contrast, shared-script copies, a strict MkDocs build, the page and built-site rules, spelling, offline internal links, and accessibility checks over the home page, one command page and one API page.
+
+Pull requests from forks run the same read-only checks without secrets; no workflow uses `pull_request_target`.
+
+## Sync pull requests
+
+A push to `main` runs `docs-sync`. The workflow skips commits whose message contains the `[docs-sync]` marker so the bot's own merge does not loop.
+
+The sync first runs the deterministic generators: CLI reference pages, updated transcripts where expected output changed, and the AI reader files. It then takes a snapshot of the public surface, meaning every exported name with its signature and every command-line flag, and compares it with the committed `docs-site/.surface.json`. When nothing changed, the workflow stops.
+
+When the surface changed, the optional drafting agent can propose documentation edits. It reads only three CI settings: the `DOCS_LLM_URL` and `DOCS_LLM_MODEL` repository variables and the `DOCS_LLM_API_KEY` secret. If any of them is unset, the agent step is skipped and the pull request says that the change needs a person. No gateway provider, URL, model name or key is stored in the repository.
+
+The agent makes a triage call to pick the pages that need work and then an edit call that returns exact-match replacements. A proposed replacement is dropped when its path is outside the allowed locations, the old text is absent or appears more than once, or the replacement changes nothing. The agent never writes repository files itself; `scripts/docs_sync.py` applies accepted edits.
+
+`scripts/check_docs_diff.py --base HEAD` then guards the result. Only changes under `docs-site/`, `mkdocs.yml`, `CHANGELOG.md`, and docstring or comment changes in Python files are allowed; the guard compares the Python syntax tree with docstrings removed and fails on any other change. If a gate still fails, the sync opens its pull request as a draft for review. A person reviews the diff and merges it like any other change.
+
+The workflow prefers a documentation bot GitHub App token so the pull request triggers `docs-check` automatically. When the App is not configured it falls back to `GITHUB_TOKEN`, and the pull request body explains that a person should run `docs-check` by hand or push an empty commit.
+
+## Publishing and releases
+
+A push to `main` and a tag matching `v*` run `docs-deploy`. The deploy job calls `docs-check` first, so nothing is published unless every gate passes again on that exact commit.
+
+On `main`, the site deploys `latest` with Mike and makes `latest` the default version. On a tag `vX.Y.Z`, the site deploys a frozen version `X.Y` and moves the `stable` alias to it. Every deploy then runs `scripts/ensure_cname.py` to keep the `gh-pages` branch root containing a `CNAME` file for `docs.getplayback.dev`.
+
+Each release tag needs an entry in `CHANGELOG.md`, and the release checklist notes that the frozen version is live under its version number. If a deployed site is broken despite passing gates, remove the affected version with `mike delete` or revert the change and let the workflow publish again.
+
+## Shared scripts
+
+The documentation checks are shared with the sibling repositories. `docs-kit.json` lists the SHA-256 hash of `scripts/check_docstrings.py` and `scripts/check_docs_diff.py`. `scripts/check_kit_copies.py` verifies the SDK copies against the manifest and checks the connector repository copies for the same bytes; when the examples repository copies are not present it prints a `NEEDS_EXAMPLES` notice instead of failing.
+
+The connector repository carries copies of the two shared scripts and a docstring gate for its pull requests, and notifies the SDK repository when its `main` branch changes so the sync can run against the updated commit. When the examples repository carries the same copies, the copy check verifies them too.
+
+---
+
+# Changelog
+
+This page lists changes from the SDK changelog and the connector's changelog in reverse chronological order.
+
+## SDK changelog
+
+--8<-- "CHANGELOG.md"
+
+## Connector changelog
+
+The connector package is at version `0.2.0` (from its `pyproject.toml`).
+
+TODO(docs): add the connector changelog once the connector repository provides CHANGELOG.md
+
+---
+
+# Contributing
+
+This page reproduces the SDK contributing guide and explains how the documentation site is built and updated.
+
+## Contributing guide
+
+--8<-- "CONTRIBUTING.md:3:10"
+
+Questions go to oss@grapine.ai, and security problems go to the [security policy](security.md).
+
+--8<-- "CONTRIBUTING.md:14:33"
+
+See [Replay](../concepts/replay.md) for the current `Replay` API.
+
+--8<-- "CONTRIBUTING.md:42:43"
+
+## Building and updating the documentation
+
+The documentation source lives in `docs-site/`. Install the tooling and work on it from the repository root:
+
+```text
+python -m pip install -r requirements-docs.txt
+mkdocs serve
+mkdocs build --strict
+```
+
+`mkdocs build --strict` must pass; it checks links, anchors and snippet paths. The command-line reference pages under `docs-site/reference/cli/` are generated from the real argument parsers. Regenerate them with `python scripts/gen_cli_docs.py` and check for stale pages with `python scripts/gen_cli_docs.py --check`; never edit the generated CLI pages by hand.
+
+Check environment-variable documentation and the written pages with:
+
+```text
+python scripts/check_env_docs.py
+python -m unittest tests.test_docs_pages
+```
+
+Several pages include source files with `pymdownx.snippets` instead of copying them: `CHANGELOG.md`, `LICENSE`, `NOTICE`, `SECURITY.md`, `CONTRIBUTING.md`, and the connector's `DATA_WE_RECEIVE.md` and `SECURITY.md`. Edit those source files, not the included text.
+
+## Review and release
+
+See [Contributing to the docs](../CONTRIBUTING-DOCS.md) for how documentation changes are reviewed and released.
+
+---
+
+# License
+
+Playback is licensed under the Apache License 2.0, and this page reproduces the licence and NOTICE text.
+
+## License
+
+The package metadata declares `license = "Apache-2.0"` and names Grapine Intelligence as author.
+
+--8<-- "LICENSE"
+
+## NOTICE
+
+--8<-- "NOTICE"
+
+[name of copyright owner]: https://www.apache.org/licenses/LICENSE-2.0.txt
+
+---
+
+# Security policy
+
+This page reproduces the SDK security policy and where to report a vulnerability.
+
+--8<-- "SECURITY.md:3:9"
+
+See [Connector security](../connector/security.md) for the connector's security policy.
+
+---
+
+# Datasets
+
+This page explains the dataset file shape, how dataset versions change and how items link to recordings.
+
+## Dataset files
+
+`dataset push` accepts either a JSON list of items or an object with an `items` list. Each item has:
+
+- `id` (optional): item identifier
+- `input`: any JSON value sent to the agent
+- `expected` (optional): any JSON value compared by scorers such as `contains_expected`
+- `note` (optional): free text kept with the item
+
+The server also preserves `tags`, `traceId`, `source` and `recordError` as item metadata.
+
+```json
+[
+  {"id": "order-shipped", "input": "Where is order TS-10007?", "expected": "shipped", "note": "happy path"},
+  {"input": {"order_id": "TS-10008"}, "expected": "refunded"},
+  {"input": "Cancel order TS-10009", "expected": ["cancelled", "refund"]}
+]
+```
+
+When `id` is omitted, the server derives `item-<first 8 hex characters>` from the SHA-256 of the canonical JSON of `input`. Two items that normalize to the same id fail with `duplicate item id: <id>` and HTTP status 400.
+
+## Versions
+
+An item's `hash` covers `{"input": input, "expected": expected}`. A dataset version's hash is the first 12 hex characters of the canonical JSON hash of the list of `[id, hash]` pairs. Changing any item's `input` or `expected` creates a new version. A metadata-only edit, such as attaching `traceId` or `recordError`, updates the current version in place. Versions start at 1.
+
+`GET /api/datasets/<name>` returns the latest version plus a `versions` list of version numbers. Add `?version=N` to select one.
+
+## Commands
+
+```text
+playback-eval dataset push <name> <file.json>
+playback-eval dataset record <name> <eval_config.py> [--only id,id]
+playback-eval dataset list
+```
+
+`dataset push` replaces the dataset contents from the file. `dataset list` prints one line per dataset in the form `name  v<version>  <items> items (<withFixtures> with fixtures)  <hash>`.
+
+`dataset record` runs the selected items live once and writes each item's `traceId`. `--only id,id` limits the run to the named item ids. The command reports `N/M items recorded`. Agent exceptions are recorded as failures in the item's `recordError` metadata and listed in `recordErrors`, with a warning printed to stderr; the exit code stays 0.
+
+## Which items have recordings
+
+An item has a recording when it has a `traceId`, and `withFixtures` counts those items. The referenced trace holds the HTTP and tool fixtures for the run. Fetch them with `GET /api/traces/<traceId>/fixtures` or `ServerClient.recording(trace_id)`. Re-running `dataset record` creates fresh traces and refreshes the recordings.
+
+See [Build a dataset from real runs](../guides/datasets-from-runs.md), [Recording and fixtures](recording.md) and [Experiments and statistics](experiments.md).
+
+---
+
+# Experiments and statistics
+
+This page explains how an experiment runs dataset items in trials, scores them, estimates uncertainty and compares two experiments.
+
+## Runs and trials
+
+An experiment is configured by a dictionary, usually returned by `config(ctx)` in an eval config file or defined as `CONFIG`:
+
+| Key | Meaning |
+|---|---|
+| `name` | Experiment name |
+| `dataset` | Server dataset name |
+| `items` | Inline list of `{id?, input, expected?}` items, used instead of a dataset |
+| `agent` | `agent(input, AgentContext) -> output`, which may be async |
+| `scorers` | List of `Scorer` objects |
+| `trials` | Repeats per item, default 1 |
+| `concurrency` | Worker threads, default 4 |
+| `thresholds` | `{scorer_name: min_pass_rate}` for CI gates |
+| `replay` | Options passed to `Replay.from_options` |
+
+`AgentContext` passed to the agent has the fields `span`, `item`, `trial`, `label` and `args`. Each trial runs in a root span named `experiment.item` with the attributes `playback.experiment` set to `"<name>/<label>"`, `service.version` set to the label, `playback.input` set to the item input and, when replaying a recording, `playback.recording` set to the trace ID. The agent output is stored as `playback.output`.
+
+An item passes a scorer when at least half its trials pass (`>= 0.5`), counting only trials where the scorer produced a result. A trial runs live when `--live` is used or when the item has no recorded `traceId`; the warning about a missing trace is logged only when the run is not live and the item has no `traceId`. A trial's `error` is the agent exception as a string.
+
+## Scorers
+
+A scorer is `Scorer(name, fn)`, `@scorer("name")` or `custom(name, fn)`. Its function receives a `ScoreContext` and returns one of:
+
+- `bool` for pass or fail
+- a `float` from 0 to 1, which passes at `>= 0.5`
+- a mapping with `pass`, optional `score` and optional `reason`
+- `None` when the scorer does not apply to the item; it is not counted
+
+Built-in scorers and helpers exported from `playback.evals`:
+
+- `contains_expected` checks case-insensitively that the output text contains every expected string; it returns `None` when `expected` is `None`.
+- `no_errors` and `no_tool_errors` check that the run raised no error and that no HTTP or tool call failed.
+- `llm_judge(rubric, *, name="llm_judge", threshold=0.7, enabled=None, config=None, complete=None)` grades the output with a model.
+- `contains`, `not_contains`, `matches`, `valid_json`, `max_latency` and `max_cost` cover common text and metric checks.
+- `text_of` and `normalize_result` convert outputs and results.
+
+`llm_judge` runs only when `JUDGE_ENABLED` is true, when `complete=` is supplied, or when `enabled=True`. A disabled judge is returned as a scorer with `enabled=False` and the reason `"JUDGE_ENABLED is off"`, and it is omitted from the run. A judge returns `None` for an item whose agent raised an error. If a scorer raises an exception, the trial records `{"pass": False, "score": 0.0, "reason": "scorer error: ..."}`.
+
+## The ScoreContext
+
+`ScoreContext` fields are `input`, `expected`, `output`, `error`, `latency_ms`, `spans`, `trace_id`, `input_tokens`, `output_tokens`, `cost_usd` and `tool_errors`. It also provides:
+
+- `text`: the output in text form
+- `attribute(key, default=None)`: the first matching span attribute, searching root-first
+- `http_calls()`: HTTP calls as dictionaries with `method`, `url`, `request_body`, `status`, `response_body`, `replayed` and `missed`
+- `tool_results()`: recorded tool result strings
+- `tool_calls()`: tool calls as dictionaries with `name`, `arguments`, `result`, `error`, `recorded`, `replayed` and `missed`
+
+```python
+from playback.evals import ScoreContext, Scorer, scorer
+
+
+@scorer("has_text")
+def has_text(ctx: ScoreContext):
+    return bool(ctx.text)
+
+
+scorers = [has_text, Scorer("no_error", lambda ctx: ctx.error is None)]
+```
+
+## Confidence intervals
+
+`wilson(k, n, z=1.96)` returns the observed rate `p`, the Wilson interval `lo` and `hi`, and `n`. It returns zeros for `n == 0`. The interval is the range of plausible true pass rates for the observed sample at 95% confidence with the default `z`; it is wider when there are fewer trials.
+
+The CLI report prints each scorer as `rate (passes/n) 95% CI lo-hi`. A scorer with `n == 0` prints `n/a` because it applied to no item.
+
+## Paired comparison
+
+`compare_experiments(a, b, alpha=0.05)` compares a candidate `b` with a baseline `a`:
+
+- Only items present in both experiments with an identical `itemHash` are paired. The others appear in `excluded` with reason `missing in candidate` or `item content changed`.
+- Per scorer, only items where that scorer applied on both sides count.
+- A pass to fail pair counts as a regression (`regressions`); a fail to pass pair counts as an improvement (`improvements`).
+- `mcnemar(b, c)` uses the exact binomial test when `b + c < 25` and a continuity-corrected chi-square approximation at `25` or more. It returns `p` and `method` (`"none"`, `"exact"` or `"chi2"`).
+
+The comparison result has `baseline`, `candidate`, `pairedItems`, `excluded` and a `scorers` mapping. Each scorer entry has `baselineRate`, `candidateRate`, `delta`, `pairs`, `bothPass`, `bothFail`, `regressions`, `improvements`, `regressedItems`, `improvedItems`, `p`, `method` and `verdict`.
+
+## Verdicts and p-values
+
+There are three verdicts: `"regression"`, `"improvement"` and `"no significant change"`. A scorer is a regression or an improvement only when `p < alpha` (default 0.05) and the corresponding direction has more discordant items; otherwise the verdict is `"no significant change"`.
+
+A p-value answers a plain question: if there were no real change, how likely is a split at least this lopsided? A value below 0.05 is treated as unlikely to happen by chance.
+
+`summarize_experiment(items, scorer_names)` builds the counts, latency, cost, token totals and per-scorer rates with Wilson intervals. `print_comparison` prints the paired rates, delta, regressed and improved counts, p-value, upper-case verdict and regressed item IDs.
+
+---
+
+# Gates and CI
+
+This page explains how `playback-eval run` turns thresholds and regression comparisons into an exit code for CI.
+
+## Gate options
+
+The `run` sub-command accepts these gate options:
+
+| Option | Effect |
+|---|---|
+| `--fail-on-regression` | Fail the gate when the paired comparison finds a significant regression |
+| `--min SCORER=RATE` | Require a minimum pass rate for a scorer; repeatable; merges into the config `thresholds` and an explicit `--min` wins for the same scorer |
+| `--baseline LABEL\|exp_id` | Choose the baseline experiment by label or `exp_...` ID |
+| `--json` | Print only one JSON document to stdout; progress and summaries go to stderr |
+| `--result-file PATH` | Global option; write a JSON summary of the command result, including `exitCode` |
+
+The global `--server` and `--key` options select the server and request key. Each `--min` value is parsed as a float rate from 0 to 1 in the form `SCORER=RATE`.
+
+## Threshold gates
+
+`evaluate_gates(summary, comparison, minimums=..., fail_on_regression=...)` evaluates each minimum:
+
+- If the named scorer is absent from the summary, the failure is `threshold: scorer "<name>" not found`.
+- If the scorer has `n == 0`, it is skipped with no failure. If the scorer was disabled (for example `llm_judge` with `JUDGE_ENABLED` off), the CLI also prints `(threshold for <name> not applied: the scorer is disabled)`.
+- If the rate is below the floor, the failure is `threshold: <name> <pct> < required <pct>`.
+
+Baseline lookup works as follows: a `--baseline` value that starts with `exp_` is loaded directly by experiment ID. Any other `--baseline` value selects experiments with the same name, dataset and that label, excluding the current experiment. Without `--baseline`, lookup selects experiments with the same name and dataset, excludes the current experiment and excludes experiments with the current label. If no baseline is found, no comparison is performed and `--fail-on-regression` has nothing to fail on.
+
+## Regression gates
+
+`--fail-on-regression` needs a comparison. Any scorer whose verdict is `"regression"` produces this failure:
+
+```text
+regression: <name> <regressions> item(s) regressed, <improvements> improved (McNemar p=<p>)
+```
+
+Only a significant regression fails the gate: the comparison's McNemar test must give `p < 0.05`. An improvement or `"no significant change"` does not fail.
+
+## Exit codes and gate output
+
+- `0`: success, including no gate failures.
+- `1`: one or more gate failures, or an eval config that could not be loaded (missing `config`/`CONFIG` or missing required keys `name`/`agent`/`scorers`; `load_config` raises `SystemExit` with a message and Python exits 1). For gate failures the CLI prints `GATE FAILED:` to stderr followed by one `  - <failure>` line per failure.
+- `2`: usage or runtime error, such as bad arguments, a server or API error, missing `playback.input` on `replay`, or an unexpected exception caught by `entrypoint`.
+
+When a gate applies and passes, the CLI prints `Gate passed.`. With `--json`, stdout carries one JSON document with the keys `id`, `summary`, `comparison`, `fails`, `baselineId` and `passed`. `--result-file` writes the result summary with `fails`, `summary`, `links` and `exitCode` for the connector.
+
+## Recording the gate on the server
+
+When at least one threshold or `--fail-on-regression` is active, the CLI makes a best-effort `POST /api/experiments/<id>/gate` with `{baseline, passed, fails, failOnRegression, minimums}`. Errors from that request are ignored and never change the exit code. The server stores the `gate` object on the experiment so the dashboard can show it.
+
+See [Gate a pull request in CI](../guides/ci-gating.md), [Exit codes](../reference/exit-codes.md) and [Experiments and statistics](experiments.md).
+
+---
+
+# Monitors and suggestions
+
+This page explains what a monitor checks, when it raises an alert and how suggestions turn failed runs into draft tests.
+
+## What a monitor checks
+
+`run_checks(summaries, cfg=None)` compares each group's recent production runs with that group's earlier baseline. The defaults are in `DEFAULTS`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `window` | 20 | Most recent runs treated as recent |
+| `min_baseline` | 10 | Minimum earlier runs needed for a baseline |
+| `error_rate` | 0.10 | Recent error-rate threshold |
+| `tool_error_rate` | 0.15 | Share of recent runs with tool or HTTP errors |
+| `psi_warn` | 0.10 | Warning PSI threshold |
+| `psi_alert` | 0.25 | Critical PSI threshold |
+| `outlier_factor` | 1.5 | Outlier latency factor over baseline p95 |
+| `outlier_min` | 2 | Minimum slow runs in the window |
+
+Only production traces are checked; experiment and replayed traces are excluded. Runs are grouped by `agent`, else `service`, else trace name. A group needs at least `min_baseline + 5` runs, and the earlier baseline must have at least `min_baseline` runs.
+
+The checks are:
+
+- recent error rate above 0.10 gives a `critical` `error-rate` alert
+- share of recent runs with `toolErrors > 0` above 0.15 gives a `warning` `tool-errors` alert
+- PSI drift on latency and tokens above 0.10 gives a `warning` alert and above 0.25 a `critical` alert; PSI requires at least 5 values in each sample
+- at least 2 recent runs slower than the baseline p95 multiplied by 1.5 gives an `info` `outliers` alert
+
+## Alerts
+
+An alert has the fields `id` (`al_` plus 10 random hex characters), `ts` (milliseconds), `key` (`type:group`), `fingerprint` (the latest recent trace ID), `type` (`error-rate`, `tool-errors`, `drift-latency`, `drift-tokens` or `outliers`), `severity`, `group`, `message`, `value` and `traces` (up to 10 trace IDs).
+
+The server keeps the last 500 alerts. The same alert key and fingerprint is recorded once per window. Checks run every 60 seconds in the background (`monitor_interval=60.0`) and through `POST /api/monitors/check`. `GET /api/alerts` lists alerts newest first. Alerts are stored and printed to the server's log; the dashboard has no alerts screen.
+
+## Suggestions
+
+`build_suggestions` drafts suggestions from production traces:
+
+- `regression-test`: a failed or degraded production run with a `playback.input` value becomes a draft test. The newest 25 are shown, with ID `reg:<traceId>`.
+- `flaky-dependency`: a host with at least 2 failed HTTP calls across production traces. Its ID is `flaky:<host>` and it is informational.
+
+A suggestion has `id`, `type`, `status` (`open`, `approved` or `dismissed`), `title`, `detail` and, for regression tests, `traceId`. `GET /api/suggestions` lists them.
+
+## Approving and dismissing
+
+Nothing is applied until a human approves it, through the API: `POST /api/suggestions/<id>/approve` or `/dismiss`.
+
+Approving a `regression-test` adds the item `trace-<first 8 of traceId>` to dataset `regressions`, with the run's `playback.input`, `expected` unset, the `traceId` kept and `source: "suggestion"`. The response is `{"ok": true, "dataset": "regressions", "itemId": ..., "version": ...}`. Approving a `flaky-dependency` only records the approval. After approval, set the item's expected outcome.
+
+---
+
+# How Playback works
+
+This page explains the Playback loop and which parts run in your agent, the local server and the dashboard.
+
+![Diagram of the Playback loop: a run is traced, its HTTP and tool calls are recorded as fixtures, experiments replay the fixtures while the model stays live, CI gates compare results and monitors watch production.](../assets/diagrams/loop.svg)
+
+## The loop
+
+Playback has these stages:
+
+- **Trace** - instrument the agent with spans and export them to the local server. See [Instrument your agent](../guides/instrument-your-agent.md).
+- **Record** - HTTP requests and non-HTTP tool calls inside spans are saved as fixtures on the trace. See [Recording and fixtures](recording.md).
+- **Replay** - a recorded trace answers HTTP and tool calls from its fixtures, deterministically, while the model stays live. See [Replay](replay.md).
+- **Evaluate** - experiments run dataset items in trials and score them. See [Experiments and statistics](experiments.md).
+- **Check a change** - saved runs replay against an agent marked `@pb.agent`, from the dashboard or `playback-eval check`. See [From failing run to passing regression test](../guides/first-regression-test.md).
+- **Gate CI** - thresholds and paired comparisons turn an experiment into an exit code. See [Gates and CI](gates.md).
+- **Monitor** - production traces are compared with each agent's own baseline and failed runs become draft tests. See [Monitors and suggestions](monitors.md).
+
+## What runs where
+
+- **Agent process** - imports `playback`, creates spans in a `ContextVar`, installs the HTTP capture adapters and exports finished spans as OTLP/JSON to `<server>/v1/traces`. Without `pb.init()`, spans are still created for local evaluation but nothing is exported.
+- **Local server process** - `playback-server` (or `python -m playback.server`) serves OTLP ingest at `POST /v1/traces`, the REST API under `/api/` and the dashboard HTML at `/`. It keeps state in memory and snapshots it to `db.json` in the data directory (the `data/` directory beside the package, or the `--data-dir` path), or keeps nothing on disk with `--memory`.
+- **Experiment and CLI process** - `playback-eval run` loads the eval config locally, runs the agent in this process, reads datasets and recordings from the server API and posts each experiment to `POST /api/experiments`.
+- **Dashboard** - served by the same server at `/`; it opens on Runs and calls the REST API from the browser. See [Local dashboard](../guides/dashboard.md).
+
+## What is recorded and what stays live
+
+HTTP requests and responses made inside an active span are stored as fixtures on their HTTP span. Non-HTTP tool calls are recorded at the tool level with `@pb.recorded_tool`, `pb.run_tool` or `pb.arun_tool`, which store the result or exception as a tool fixture.
+
+Model calls stay live. The provider API hosts in `DEFAULT_SKIP_HOSTS` and the endpoint resolved by `playback.providers` are added to the live-host list, so they are traced as HTTP spans but never recorded or replayed. This lets a changed prompt or model reach the model while the tool and HTTP side remains frozen.
+
+![Diagram: in both modes the agent and model run live. In replay, backend calls are answered from recorded fixtures and the backend is not called; in live mode, calls go to the real backend, which must be running and whose writes persist.](../assets/diagrams/replay-vs-live.svg)
+
+Raw sockets, `http.client` used directly, database drivers, gRPC and subprocesses are not intercepted at the HTTP layer. Record those tools with the tool-level helpers described in [Recording and fixtures](recording.md).
+
+---
+
+# Recording and fixtures
+
+This page explains which calls Playback can capture, how a fixture is identified and what is redacted before a fixture is stored.
+
+`pb.init()` installs the HTTP capture adapters (`record_fixtures=True` by default) and sets the fixture size limit (`max_fixture_bytes`, default 262144 bytes).
+
+## Captured HTTP clients
+
+Playback installs an adapter for each client that is present when `pb.init()` runs:
+
+| Client | Hook |
+|---|---|
+| `urllib` (standard library `urllib.request`) | `urllib.request.OpenerDirector.open` |
+| `requests` (if installed) | `requests.adapters.HTTPAdapter.send` |
+| `httpx` (if installed) | `httpx.HTTPTransport.handle_request` and `AsyncHTTPTransport.handle_async_request` |
+| `httpx2` (if installed) | the same two methods on `httpx2` |
+| `urllib3` (if installed) | `urllib3.connectionpool.HTTPConnectionPool.urlopen`, which also covers botocore and boto3 |
+| `aiohttp` (if installed) | `aiohttp.ClientSession._request` |
+
+The official `anthropic` and `openai` SDKs use `httpx2`; their hosts are live hosts, so their model calls are traced but never recorded or replayed. During replay an `aiohttp` call returns a `ReplayedClientResponse`, not an `aiohttp.ClientResponse`.
+
+Only calls made inside an active span are captured; a call outside a span goes straight through untouched. `threading.Thread` and `ThreadPoolExecutor` carry the active span into the new thread once `pb.init()` has run. Calls to the Playback server itself are never captured. Streaming request bodies and `aiohttp` `FormData` bodies pass through uncaptured. Raw sockets, `http.client` used directly, database drivers, gRPC and subprocesses are not captured: record those tools at the tool level.
+
+## Recording non-HTTP tools
+
+Non-HTTP tools (databases, MCP over stdio, files and other SDKs) are recorded and replayed with the tool helpers:
+
+- `@pb.recorded_tool("name")` decorates a sync or async function; bare `@pb.recorded_tool` uses the function name.
+- `pb.run_tool(name, arguments, fn)` records one synchronous call.
+- `await pb.arun_tool(name, arguments, fn)` records a call whose callback may be async.
+
+Each call opens a normal `tool <name>` span and stores the result or the exception as a `playback.tool_fixture` attribute. The result must be JSON-able, or you pass `encode=` to convert it for storage and `decode=` to rebuild your type during replay. Use `ignore_args=` to leave volatile argument keys out of matching. `pb.tool(...)` only traces a tool call and cannot replay it, because a `with` block cannot skip its own body.
+
+```python
+import playback as pb
+
+
+@pb.recorded_tool("get_customer", ignore_args=("request_id",))
+def get_customer(customer_id, request_id=None):
+    return {"customer_id": customer_id, "tier": "gold"}
+
+
+pb.init(service_name="recording-example")
+try:
+    profile = get_customer("C-17")
+finally:
+    pb.shutdown()
+```
+
+## Fixture keys
+
+`fixture_key(method, url, body, *, ignore_query_params=(), ignore_body_keys=())` returns the matching key for an HTTP call: a SHA-256 hex digest of the upper-case method, the normalized URL and the request body. Normalization lower-cases the scheme and host, makes an empty path `/`, sorts the query string, drops the fragment and removes the ignored query parameters. A JSON body is canonicalized with `SECRET_BODY_KEYS` and `ignore_body_keys` removed at any depth; a non-JSON body is hashed as text. Request headers are never part of the key.
+
+`tool_key(name, arguments, *, ignore_args=())` returns a SHA-256 hex digest of `TOOL <name>` followed by the canonical JSON of `arguments`, with `SECRET_BODY_KEYS` and `ignore_args` removed at any depth.
+
+```python
+from playback import fixture_key, tool_key
+
+http_key = fixture_key("GET", "https://api.example.test/orders/TS-10007?id=7", None)
+lookup_key = tool_key("get_customer", {"customer_id": "C-17"})
+```
+
+The stored HTTP fixture is a JSON object on the `playback.fixture` span attribute:
+
+```text
+{"method": "GET", "url": "http://.../orders/TS-10007", "durationMs": 3.1,
+ "request":  {"headers": {"...": "..."}, "body": ""},
+ "response": {"status": 200, "reason": "OK", "headers": {"...": "..."},
+              "bodyEncoding": "utf8" or "base64", "body": "..."}}
+```
+
+The stored tool fixture is a JSON object on the `playback.tool_fixture` span attribute:
+
+```text
+{"tool": "get_customer", "arguments": {"customer_id": "C-17"}, "durationMs": 4.2,
+ "result": {"customer_id": "C-17", "tier": "gold"}}
+```
+
+When the tool raised, the fixture carries `"error": {"type": "LookupError", "module": "builtins", "message": "...", "args": [...]}` instead of `result`. An HTTP fixture recorded inside a recorded tool is tagged `"parentTool": "<name>"` when fixtures are read back from a trace.
+
+## Live hosts and skip hosts
+
+`DEFAULT_SKIP_HOSTS` lists 11 model provider hosts that stay live:
+
+- `api.anthropic.com`
+- `api.openai.com`
+- `openai.azure.com`
+- `generativelanguage.googleapis.com`
+- `api.mistral.ai`
+- `api.groq.com`
+- `api.cohere.com`
+- `api.together.xyz`
+- `openrouter.ai`
+- `api.x.ai`
+- `api.deepseek.com`
+
+A host entry matches that host and its subdomains (`openai.azure.com` covers `myres.openai.azure.com`). An entry with a port, such as `127.0.0.1:11434`, matches that host and port only.
+
+The comma-separated `PLAYBACK_LIVE_HOSTS` variable is read when the package is imported and appended to the skip list. In code, call `pb.add_live_hosts(...)` to add hosts, `pb.set_skip_hosts(...)` to replace the list and `pb.live_hosts()` to read a copy. Resolving a model provider adds its resolved endpoint host to the live hosts automatically unless it is already skipped.
+
+## What is stored and what is redacted
+
+- Request headers named in `SENSITIVE_HEADERS` (`authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-playback-key`, `proxy-authorization`) become `[REDACTED]`.
+- `traceparent` and `tracestate` are dropped from stored request headers.
+- Response headers drop `content-encoding`, `content-length`, `transfer-encoding`, `connection` and `keep-alive`, and redact the same sensitive headers.
+- Values in a JSON request body for `SECRET_BODY_KEYS` (`authorization`, `api_key`, `apikey`, `password`, `token`, `access_token`, `secret`, `client_secret`) become `[REDACTED]` at any depth. A non-JSON body is kept as text.
+- Tool arguments with those keys are redacted before they are stored.
+- **Response bodies are stored verbatim.** Playback does not scrub response bodies.
+- Status codes 101, 204, 205 and 304 are treated as bodyless by `capture.py` when a stored fixture is converted back into a response during replay; recording itself does not strip those response bodies. A response whose content type is not textual is stored with `bodyEncoding: "base64"`.
+- A response larger than `max_fixture_bytes` is not recorded and its span gets `playback.fixture.skipped="too_large"`. A call to a skipped host gets `playback.fixture.skipped="live_host"`.
+
+!!! warning "Review what you record"
+    Response bodies are stored as received and can contain sensitive data. Review recorded fixtures, and set `PLAYBACK_API_KEY` when the server is reachable by others. See the [security policy](../about/security.md).
+
+---
+
+# Replay
+
+This page explains how `Replay` answers recorded HTTP and tool calls, what a `ReplayMiss` means and why model calls stay live.
+
+## The Replay object
+
+`Replay` holds recorded HTTP fixtures and tool fixtures and serves one matching result at a time:
+
+```text
+Replay(fixtures, *, tool_fixtures=(), on_miss="error", on_exhausted="repeat-last",
+       ignore_query_params=(), ignore_body_keys=(), tools="prefer", strict_tools=False)
+```
+
+- `Replay.from_options(fixtures, options, tool_fixtures=())` builds a replay from a config dictionary.
+- `replay.next(method, url, body)` returns the next matching HTTP fixture or `None`.
+- `replay.next_tool(name, arguments, ignore_args=())` returns the next matching tool fixture or `None`.
+- `replay.stats()` returns `{"hits": int, "misses": list, "unused": int, "total": int}`.
+
+Use a replay object inside `with pb.replaying(replay):` so HTTP capture answers calls from it. The evaluator creates one `Replay.from_options` per trial from the dataset item's recorded trace.
+
+```python
+import playback as pb
+from playback import Replay
+
+replay = Replay([], on_exhausted="repeat-last")
+with pb.replaying(replay):
+    pass
+print(replay.stats())
+```
+
+A replay applies to the current context, including threads started from it with `threading.Thread` or `ThreadPoolExecutor`. It does not reach other processes.
+
+## What is captured, and what is not
+
+- **HTTP:** calls inside a trace through `urllib`, `requests` (any session), `httpx` and `httpx2` (sync and async, which covers the official `anthropic` and `openai` SDKs), `urllib3` (including `boto3`) and `aiohttp`.
+- **Not captured at the HTTP level:** raw sockets, `http.client` used directly, gRPC, database drivers, subprocesses, and streaming request bodies (including aiohttp `FormData`). Wrap those tools in `@pb.recorded_tool`.
+- **Large and streaming responses:** responses over 256 KB are not recorded. Streaming responses are buffered while capturing.
+- **aiohttp:** replay returns a `ReplayedClientResponse`, which has the common API but is not an `aiohttp.ClientResponse` for `isinstance`.
+- **Time is not replayed.** An agent that compares dates with `date.today()` gives different answers next week. Take "now" from a tool response or inject a clock.
+- **Caches inside your agent** can hide a call: a value served from an in-process cache leaves no fixture. Trace cache hits as tool calls.
+- **Secrets:** `authorization`, `cookie` and `x-api-key` headers, and body keys such as `api_key`, `password`, `token` and `secret`, are redacted in stored fixtures and ignored for matching. **Response bodies are stored as they are**, so protect the server with `PLAYBACK_API_KEY` and keep `data/` private.
+
+## Matching, order and exhaustion
+
+A call is matched by method, normalised URL (with the query sorted) and canonical JSON body, minus secret keys and any `ignore_query_params` or `ignore_body_keys`. Headers are ignored. A recorded tool is matched by its name and canonical JSON arguments.
+
+
+Fixtures that share the same key are served in recorded order, so two identical calls with different answers replay faithfully.
+
+When a key's queue is exhausted:
+
+- `on_exhausted="repeat-last"` (the default) repeats the last response and sets `playback.replay.repeat` on the span.
+- `on_exhausted="error"` records a miss.
+
+When no fixture matches:
+
+- `on_miss="error"` (the default) raises `ReplayMiss` from the HTTP capture or tool helper.
+- `on_miss="passthrough"` lets the call run live, marks the span `playback.replay.passthrough` and records the new exchange if recording is enabled.
+
+An attempted request with no match stays on its span as JSON in `playback.replay_miss`; an attempted tool call stays on its span in `playback.tool_replay_miss`. The real request or tool result is still available to scorers through `ScoreContext`.
+
+## Reading a ReplayMiss
+
+A `ReplayMiss` has one of these messages:
+
+- `playback replay: no recorded fixture for <METHOD> <url>`
+- `playback replay: no recorded result for tool <name>(<json>)`
+
+`ReplayMiss` is deliberately not an `OSError`, `URLError`, `requests` or `httpx` exception, so ordinary network error handling cannot hide a changed request. A broad handler such as `except Exception` still catches it, so evaluations and checks also fail any trial that had a miss, under the `replay_miss` scorer. `on_miss="passthrough"` is not a miss. It means the agent made a call with no matching recording: the URL, query, body or tool arguments changed, the agent made a new call, the queue was exhausted with `on_exhausted="error"`, a tool has recordings but not for these arguments, or `strict_tools=True` and the tool has no recording of that name.
+
+`ReplayMiss` is how a changed agent fails loudly. Fix it by re-recording the item, by loosening matching with `ignore_query_params`, `ignore_body_keys` or `ignore_args`, or deliberately by using `on_miss="passthrough"`.
+
+## Recorded tool results and ReplayedToolError
+
+- `tools="prefer"` (the default) returns a recorded tool result without running the tool function.
+- `tools="off"` ignores tool recordings; the tool runs and HTTP-level replay underneath still applies.
+- A tool with recordings but not for these arguments is a miss.
+- `strict_tools=True` treats a tool that has no recording of that name at all as a miss. Otherwise the function runs live and its span gets `playback.replay.ran_live`.
+- A recorded exception is re-raised as its original class when that class can be imported. Otherwise Playback raises `ReplayedToolError` with the message `"<original type>: <original message>"`.
+
+## Strict replay
+
+The CLI option `--strict-replay` (runner option `strict_replay=True`) makes an item with no recorded trace an error instead of running it live with a warning. The error message is `item <id> has no recorded trace; run "dataset record" first or drop --strict-replay`. This is separate from `Replay(strict_tools=True)`, which governs tool calls inside a trial that is already replaying.
+
+## Why the model call stays live
+
+Model provider hosts are in the live-host list and the configured provider endpoint is added to it automatically. Add a model server you call another way with `pb.add_live_hosts("llm.mycorp.internal", "127.0.0.1:11434")` or `PLAYBACK_LIVE_HOSTS`; an entry with a port matches only that port. A prompt or model change therefore reaches the model while the HTTP and tool fixtures stay frozen. Models are not recorded or replayed; see [Recording and fixtures](recording.md) and [Use any OpenAI-compatible model](../guides/model-providers.md).
+
+---
+
+# Data we receive
+
+This page reproduces the connector repository's statement of what the connector sends to the Playback app and shows how to inspect each request locally.
+
+--8<-- "playback-connector/DATA_WE_RECEIVE.md"
+
+## Inspecting requests with --log-wire
+
+`--log-wire` wraps the connector's server client and prints every request to stderr before it is sent, in the form `[wire] <METHOD> <url> <json body>`. The body is truncated to 4000 characters in the log and masked with the same `scrub()` patterns used for console output. The real request is sent unmodified.
+
+Use it to audit the heartbeat, claim, events and finish requests while the connector runs.
+
+`--no-output` sends no job console output at all. The app then shows "output not shared"; status, exit code, progress and the result summary are still sent. See [Connector security](security.md) and [How the connector works](how-it-works.md).
+
+---
+
+# How the connector works
+
+This page describes the outbound requests the connector makes and what runs on your machine while it waits for jobs.
+
+## Outbound HTTPS only
+
+The connector makes requests only to the `--server` base URL. The hosted app is an HTTPS URL, and every request is authenticated with the project API key (`--key` or `PLAYBACK_API_KEY`), which is required. Nothing connects in to your machine.
+
+The connector never uses a shell. Each job is launched as an argument list with `sys.executable`, and a job can only name one of the eval configs you registered with `--config`. `build_argv` validates every value from the job before building the command. The heartbeat includes `version: "1"`.
+
+## Heartbeat and claim
+
+The connector sends these requests:
+
+| Request | When | Body | Response |
+|---|---|---|---|
+| `POST /api/connector/heartbeat` | on start and at least every 15 seconds | `connectorId`, `name`, `hostname`, `version`, `python`, `configs` list of `{name, path}` | `connectorId`, optional `pollSeconds` |
+| `POST /api/connector/claim` | every poll interval, default 2.0 seconds | `{connectorId}` | `{job?}` |
+| `POST /api/connector/jobs/<jid>/events` | while a job runs, at least every 5 seconds | `{lines, progress}` | `{cancel?}` |
+| `POST /api/connector/jobs/<jid>/finish` | when a job ends | `{status, exitCode, result, lines}` | ignored |
+
+A heartbeat is sent at start-up and then whenever more than 15 seconds have passed since the last beat. The reply can include `pollSeconds`, which updates the delay between claim requests. The connector ID is assigned by the server on the first heartbeat.
+
+Each registered config path is stored as an absolute path, and the heartbeat reports it relative to the folder the connector was started in. In a claim reply, a job has a `kind` and a `config` name plus `params`:
+
+- `replay-trace`: `traceId`, optional `label`, optional `item`, optional `set`
+- `run-experiment`: `label`, optional `baseline`, `failOnRegression`, `live`, `trials`, `only`, `set`
+- `record-dataset`: `dataset`, optional `only`
+
+`build_argv` checks each value with `_clean`: it must be non-empty, no longer than its limit and use only letters, digits and `._-:/+@`; it must not start with `-`. Config names are limited to 60 characters, trace IDs to 64 and dataset item IDs to 500. It then builds `playback-eval` arguments (`replay`, `run` or `dataset record`) without credentials.
+
+## Job events and finish
+
+A job runs as a separate process in the folder you started the connector from:
+
+```text
+sys.executable -m playback.cli --server <base> --key <key> --result-file <tmpfile> <playback-eval argv>
+```
+
+The child environment adds `PYTHONUNBUFFERED=1`, `PLAYBACK_INGEST_URL=<base>` and `PLAYBACK_API_KEY=<key>` to your current environment. Standard output and standard error are merged.
+
+- A line starting with `[progress] done/total` becomes the `progress` value `{done, total}`.
+- Other output lines are scrubbed of secrets and capped at 2000 characters, then batched. The first batch starts with `$ playback-eval <argv>` and, with `--no-output`, a marker line saying output is not shared; with `--no-output` normal console lines are not added.
+- Events are posted while output or progress accumulates, at least every 5 seconds and when the job ends. If the response contains `cancel: true`, the connector terminates the process and marks the job `cancelled`.
+
+When the process exits, the connector reads the `--result-file` JSON, using `{}` if the file is missing or invalid, recursively scrubs its strings with `_scrub_tree`, deletes the temporary file and sends finish with:
+
+- `status`: `cancelled` if the job was cancelled, `succeeded` when the exit code is 0 or 1, otherwise `failed`
+- `exitCode`: the child process exit code
+- `result`: the scrubbed result summary
+- `lines`: extra finish lines, empty for a normal job
+
+If `build_argv` rejects a job, the connector finishes it immediately as `failed` with exit code 2, result `{"error": ...}` and one output line `connector: <error>`.
+
+## Registered configs and --once
+
+`--config NAME=PATH` is required and repeatable. A value that is not in `NAME=PATH` form (missing `=`, or an empty name or path) reports `--config must be NAME=PATH, got <value>` through `ap.error` and exits 2. A path that does not exist reports `--config <name>: <path> does not exist` through `ap.error` and exits 2. Config-name characters are validated by `_clean` (letters, digits and `._-:/+@`, at most 60 characters, no leading `-`); an invalid name raises `ValueError`, which is uncaught and exits with Python's default status 1.
+
+`serve()` calls `self.heartbeat()` once before the retry loop, outside `try`/`except`, so an unreachable server at startup raises `ServerError` uncaught and exits with Python's default status 1. Inside the loop, a request that fails with `ServerError` prints `[connector] <error>; retrying` to stderr and retries after the poll delay.
+
+`--once` returns 0 after handling at most one job, or after the first claim attempt when no job is waiting. If that first claim raises `ServerError` with `--once`, the connector prints the message and returns 0 without waiting to retry. Normal shutdown on Ctrl-C returns 0.
+
+## What runs on your machine
+
+The connector process and its child `playback-eval` subprocesses run on your machine. Your agent code, tools, files and environment stay local. Unless `--no-output` is set, the app receives the scrubbed console output and the result summary. Traces exported by the child agent go to the server the CLI is pointed at, as with any agent. The app receives only the heartbeat, claim, events and finish requests listed in [Data we receive](data-we-receive.md).
+
+---
+
+# Playback Connector
+
+The Playback Connector runs next to your code and lets the hosted Playback app start replays, dataset recordings and experiments in your environment.
+
+## What it is for
+
+The hosted Playback app never runs your agent. A connector sits next to your code (a laptop, a CI machine or a container), makes outbound requests only to the server you point it at, and claims jobs that people start in the app's UI. It runs each job with the same `playback-eval` commands you would type, streams the output back and reports the result.
+
+The connection is outbound HTTPS to `--server`, authenticated with a project API key that has scope `write`. Nothing connects in to your machine. Only the eval configs you name with `--config` can be run: a job carries a config name, never a file path or code.
+
+## When you need it
+
+You need the connector only when you use a hosted Playback app and want to start replays, dataset recordings or experiments from its UI. It is not needed to use the SDK, the local server or the dashboard. The connector source is open to read: `playback_connector/connector.py` and `playback_connector/scrub.py`.
+
+## Install
+
+```text
+python -m pip install playback-connector
+```
+
+The package requires Python 3.10 or later and depends on `playback>=0.2.0`, so it also installs the SDK. It provides the `playback-connector` console script.
+
+## Quick start
+
+```text
+playback-connector --server https://your-app --key pb_your_key --config refund-desk=eval_config.py --once
+```
+
+- `--config NAME=PATH` is required and repeatable. It is an allow-list: each path must exist, and the name must be non-empty and use only allowed characters. Jobs can name only configs you listed.
+- `--server` and `--key` fall back to `PLAYBACK_INGEST_URL` and `PLAYBACK_API_KEY`. The command loads `.env` automatically, like the other commands.
+- The key must be a project API key with scope `write`.
+- `--name` sets the name shown for this machine; it defaults to the host name.
+- `--once` handles at most one job and then exits, or exits after the first claim when no job is waiting; use it for CI and tests.
+- `--no-output` sends no job console output to the app.
+- `--log-wire` prints each request, with its masked body, to stderr before it is sent.
+
+See the [command line reference](../reference/cli/playback-connector.md), [How the connector works](how-it-works.md), [Data we receive](data-we-receive.md), [Connector security](security.md) and [Configuration](../reference/configuration.md).
+
+---
+
+# Connector security
+
+This page describes the connector's secret masking, its output and key controls and how to audit its code.
+
+## Security policy
+
+The connector's security policy is reproduced here; read [Data we receive](data-we-receive.md) for the exact requests it makes and what each carries.
+
+--8<-- "playback-connector/SECURITY.md:3:6"
+
+## Secret masking
+
+`scrub.py` masks common credential shapes with `[REDACTED]` before console text leaves the machine:
+
+- Anthropic keys `sk-ant-...`
+- OpenAI and OpenRouter style keys `sk-...`, including `sk-proj-` and `sk-or-` prefixes
+- Playback keys matching `pb_<1-8 characters>_<16 or more characters>`
+- AWS access key IDs `AKIA...`
+- GitHub tokens with `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` or `github_pat_` prefixes
+- Slack tokens `xox[abprs]-...`
+- Google API keys `AIza...`
+- `Bearer` and `Basic` credential values
+- header and key-value assignments for `authorization`, `x-api-key`, `x-playback-key`, `api_key`/`api-key`, `secret`, `password`/`passwd` and `token`
+- URL credentials `user:password@` become `user:[REDACTED]@`
+
+The replacement is always `[REDACTED]`. Console output lines are scrubbed and capped at 2000 characters per line in job events. The result summary sent when a job finishes is scrubbed recursively, and the body printed by `--log-wire` is truncated and scrubbed too.
+
+!!! warning "Masking is a safety net"
+    Pattern matching recognizes common credential shapes, not every secret. Use `--no-output` to send no job console output at all.
+
+## --no-output and API key scope
+
+`--no-output` sends no job console output. The connector still sends the initial command marker, progress counts, status, exit code and the result summary, and the app shows "output not shared".
+
+The API key must be a project key with scope `write`, supplied with `--key` or `PLAYBACK_API_KEY`. Without a key the connector stops with `an API key with scope write is required (--key or PLAYBACK_API_KEY)` and exit code 2. The key only authenticates outbound requests to `--server`.
+
+The connector never uses a shell and only runs the eval files you allow-list with `--config`. Use `--log-wire` to see the requests it sends.
+
+## Auditing the code
+
+The connector is two source files in the connector repository:
+
+- `playback_connector/connector.py` contains the outbound requests (heartbeat, claim, events and finish), `build_argv` and the subprocess runner.
+- `playback_connector/scrub.py` contains the masking patterns.
+
+Both use only the Python standard library plus the `playback` SDK. Read `connector.py` top to bottom: it only makes outbound requests, it has no inbound listener, it never uses a shell and it runs no code received from the server. `build_argv` validates every job value.
+
+Inspect [Data we receive](data-we-receive.md) for the exact request list, and run the connector with `--log-wire --no-output` if you want to see the requests yourself. Masking and option tests live in the connector repository. See the [command line reference](../reference/cli/playback-connector.md) for all options.
+
+---
+
+# Install
+
+This page shows how to install `playback` in a virtual environment, check that its commands work and upgrade it.
+
+## Requirements
+
+Playback requires Python 3.10 or later. The package metadata declares `requires-python = ">=3.10"` and no runtime dependencies: the SDK, local server and CLI use only the standard library.
+
+## Create a virtual environment
+
+On POSIX systems:
+
+```text
+python -m venv .venv
+. .venv/bin/activate
+```
+
+On Windows PowerShell:
+
+```text
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+## Install
+
+```text
+python -m pip install playback
+```
+
+## Optional extras
+
+The `playback` package defines two optional extras:
+
+| Extra | Installs | Used by |
+|---|---|---|
+| `claude` | `anthropic` | Example model classes and the LLM judge |
+| `openai` | `openai` | Example model classes and the LLM judge |
+
+The library itself needs neither package; both are imported lazily only when an Anthropic or OpenAI-compatible client is used. Install an extra only if your own code or the LLM judge needs that provider SDK:
+
+```text
+python -m pip install "playback[claude]"
+python -m pip install "playback[openai]"
+```
+
+## Check the install
+
+The package installs two console scripts, `playback-eval` and `playback-server`. Check that the command line tool responds:
+
+```text
+playback-eval --help
+```
+
+## Upgrade
+
+```text
+python -m pip install --upgrade playback
+```
+
+---
+
+# Quickstart (5 minutes)
+
+This quickstart starts the local Playback server, records one trace from a small agent and finds that trace in the dashboard.
+
+You need `playback` installed as described in [Install](install.md). No model provider, API key, network connection or example package is required.
+
+## Run the example
+
+The transcript below starts `playback-server --memory --port 4399`, runs its commands in a fresh temporary directory and stops the server afterwards. Commands are shown for a POSIX shell (Linux, macOS or Git Bash on Windows), and transcript blocks are run and checked by `scripts/run_transcripts.py` from a repository checkout. To follow along by hand, start `playback-server --memory --port 4399` in another terminal first, then type the commands after `$`.
+
+```transcript name=first-trace service="playback-server --memory --port 4399" wait_port=4399
+$ python - <<'EOF'
+import playback as pb
+
+
+@pb.recorded_tool("lookup_order")
+def lookup_order(order_id):
+    return {"order_id": order_id, "status": "shipped"}
+
+
+pb.init("http://127.0.0.1:4399", service_name="quickstart")
+with pb.span("quickstart.handle", {**pb.run_attributes(agent="quickstart"),
+                                   "playback.input": "Where is order TS-10007?"},
+             trace_id="a1b2c3d4e5f60718293a4b5c6d7e8f90") as root:
+    order = lookup_order("TS-10007")
+    answer = f"Order {order['order_id']} is {order['status']}."
+    root.set_attribute("playback.output", answer)
+    print(answer)
+    print(root.trace_id)
+pb.flush()
+EOF
+Order TS-10007 is shipped.
+a1b2c3d4e5f60718293a4b5c6d7e8f90
+$ curl -s http://127.0.0.1:4399/api/health
+{"ok": true, "traces": 1}
+$ curl -s 'http://127.0.0.1:4399/api/traces?experiment=exclude' | python -c 'import json, sys; t = json.load(sys.stdin)["traces"][0]; print(t["traceId"], t["name"], t["toolCalls"], t["fixtures"])'
+a1b2c3d4e5f60718293a4b5c6d7e8f90 quickstart.handle 1 1
+exit 0
+```
+
+## Open the dashboard
+
+To inspect the trace in the dashboard, start `playback-server --memory --port 4399` in a terminal, run the three commands from the transcript (the heredoc, then the two curl commands) in another terminal, and open `http://127.0.0.1:4399`. It opens on Runs; the list shows one run with:
+
+- agent `quickstart`
+- input `Where is order TS-10007?`
+- output `Order TS-10007 is shipped.`
+- one tool call, `lookup_order`, with a recorded tool fixture
+- one fixture in total
+
+It is a normal production run, so it is visible without including test runs. Open it to see its steps, the tool call and what came back.
+
+Next, turn a trace like this into a lasting regression test - and learn when to replay, when to run live, and how baselines and gates work: [From failing run to passing regression test](../guides/first-regression-test.md).
+
+---
+
+# Refund-desk walkthrough
+
+This walkthrough follows the refund-desk example for Trailhead Supply Co. from a recorded golden dataset to a failed release gate and its fix.
+
+## What you will see
+
+This walkthrough runs the refund-desk example end to end, from a live sandbox recording to a failed release gate and its fix. You will see a golden dataset of return requests recorded once, then replayed without the shop backend. You will see release 2.4.0 fail the gate on regressions and release 2.4.1 pass with the same cases.
+
+Everything is synthetic: Trailhead Supply Co. is a made-up shop, the backend is a local fake service on loopback, and every order and customer message is made up. The offline run needs no account, no API key and no network, and cannot reach a real system.
+
+## Before you start
+
+- Python 3.10 or newer.
+- Install the example package: `pip install playback-examples` (it also installs `playback`).
+- The offline commands below use the deterministic offline model, so they need no API key and no network.
+
+## Run it offline
+
+The transcript below is run and checked in CI. Commands are shown for a POSIX shell and run in a fresh temporary directory; following along by hand in a clone works the same way.
+
+```transcript name=refund-offline
+$ python -m playback_examples.refund_desk.walkthrough --offline-check
+playback server listening on http://127.0.0.1:{{re:[0-9]+}}  (data: {{re:.*}}, auth OFF)
+Model: offline/offline-rules  (configure a real model in .env: copy .env.example to .env)
+LLM judge: off  (set JUDGE_ENABLED=true in .env to grade replies with a model)
+Shop backend: http://127.0.0.1:{{re:[0-9]+}} (today = {{re:[0-9]{4}-[0-9]{2}-[0-9]{2}}})   playback: http://127.0.0.1:{{re:[0-9]+}}
+...
+[4] Record the golden dataset against a healthy sandbox backend
+...
+    dataset refund-desk-golden v1: 24 cases
+    24/24 cases now carry recorded fixtures (the sandbox issued {{re:[0-9]+}} refunds in total so far)
+...
+[6] Baseline: replay release 2.3.0
+...
+Experiment {{re:exp_[0-9a-f]+}}  [v2.3.0]  24 items x 1 trial(s)  errors=0  mean latency {{re:[0-9]+ms}}  cost {{re:\$[0-9.]+}}
+  correct_decision           100%  (24/24)  95% CI {{re:[0-9]+%-[0-9]+%}}
+...
+[7] Candidate: release 2.4.0 (skips the policy service to cut latency)
+...
+Experiment {{re:exp_[0-9a-f]+}}  [v2.4.0]  24 items x 1 trial(s)  errors={{re:[0-9]+}}  mean latency {{re:[0-9]+ms}}  cost {{re:\$[0-9.]+}}
+...
+  correct_decision           100% -> {{re:.*}}  regressed 8, improved 0, p=0.0078  => REGRESSION
+...
+[8] Fix: release 2.4.1 (per-category policy cache)
+...
+Experiment {{re:exp_[0-9a-f]+}}  [v2.4.1]  24 items x 1 trial(s)  errors=0  mean latency {{re:[0-9]+ms}}  cost {{re:\$[0-9.]+}}
+  correct_decision           100%  (24/24)  95% CI {{re:[0-9]+%-[0-9]+%}}
+...
+hero numbers OK
+```
+
+## Read the output
+
+The important numbers in the transcript are explained here in plain words:
+
+| Number in the output | What it means |
+| --- | --- |
+| `24` golden cases | The example records 24 hand-written return requests once against the sandbox backend, and each becomes one dataset case with its recorded backend responses. |
+| `regressed 8` | Replaying the 24 cases, release 2.4.0 made a different decision from the 2.3.0 baseline on 8 cases, and every one of those differences was a regression. |
+| `p = 0.0078` | The paired McNemar test compares the two releases case by case; a p-value this small means the regression is unlikely to be chance. |
+| `24/24` for 2.4.1 | Release 2.4.1 gets every one of the 24 cases right, matching the baseline. |
+
+## Check the gate
+
+The same recorded dataset also drives the command line experiments. The second command replays release 2.4.0 against the 2.3.0 baseline and asks the CLI to fail on regression, so the transcript ends with a failing exit code.
+
+```transcript name=refund-gate timeout=180 service="playback-server --memory --port 4397" wait_port=4397
+$ python - <<'EOF'
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import playback as pb
+from playback.evals import ServerClient, record_dataset
+
+from playback_examples.refund_desk import eval_config
+from playback_examples.refund_desk.shop_backend import start_backend
+
+shop = start_backend(port=4390)
+try:
+    os.environ["TRAILHEAD_URL"] = "http://127.0.0.1:4390"
+    pb.init("http://127.0.0.1:4397", service_name="refund-desk", flush_interval=0.2)
+    client = ServerClient("http://127.0.0.1:4397")
+    golden = json.loads(
+        Path(eval_config.__file__).with_name("golden_dataset.json").read_text(encoding="utf-8")
+    )
+    client.put_dataset(eval_config.GOLDEN_DATASET, golden)
+    cfg = eval_config.config(SimpleNamespace(label="record", args={"release": "2.3.0"}))
+    recorded = record_dataset(cfg, client=client)
+    count = sum(1 for item in recorded["items"] if item.get("traceId"))
+    pb.flush()
+    print(f"{count} cases recorded")
+finally:
+    pb.shutdown()
+    shop.close()
+EOF
+24 cases recorded
+$ TRAILHEAD_URL=http://127.0.0.1:4390 playback-eval --server http://127.0.0.1:4397 run "$(python -c 'import playback_examples.refund_desk.eval_config as m; print(m.__file__)')" --set release=2.3.0 --label refund-2.3.0
+LLM judge reply_quality: off (set JUDGE_ENABLED=true in .env to use it)
+Running "refund-desk" [refund-2.3.0] on dataset "refund-desk-golden" (replay)...
+...
+Experiment {{re:exp_[0-9a-f]+}}  [refund-2.3.0]  24 items x 1 trial(s)  errors=0  mean latency {{re:[0-9]+ms}}  cost {{re:\$[0-9.]+}}
+  correct_decision           100%  (24/24)  95% CI {{re:[0-9]+%-[0-9]+%}}
+...
+Gate passed.
+$ TRAILHEAD_URL=http://127.0.0.1:4390 playback-eval --server http://127.0.0.1:4397 run "$(python -c 'import playback_examples.refund_desk.eval_config as m; print(m.__file__)')" --set release=2.4.0 --label refund-2.4.0 --baseline refund-2.3.0 --fail-on-regression
+LLM judge reply_quality: off (set JUDGE_ENABLED=true in .env to use it)
+Running "refund-desk" [refund-2.4.0] on dataset "refund-desk-golden" (replay)...
+...
+GATE FAILED:
+...
+Experiment {{re:exp_[0-9a-f]+}}  [refund-2.4.0]  24 items x 1 trial(s)  errors=8  mean latency {{re:[0-9]+ms}}  cost {{re:\$[0-9.]+}}
+...
+  correct_decision           100% -> {{re:.*}}  regressed 8, improved 0, p=0.0078  => REGRESSION
+...
+exit 1
+```
+
+## Run it against the cloud
+
+To send the same walkthrough to a hosted Playback app instead of a local temporary server, pass the app URL and a demo project key:
+
+```text
+$ python -m playback_examples.refund_desk.walkthrough --server https://app.getplayback.dev --key $PLAYBACK_API_KEY
+```
+
+This needs a hosted account and a demo key, so it is not run in CI. It runs the same example and checks the same hero numbers as the offline run.
+
+## Try changing something
+
+Open `playback_examples/refund_desk/models.py` and reword the `refunded` customer reply in `_template_reply` (for example, change the sentence about how long a refund takes). Rerun the offline command. The decisions, amounts, refund ids and scorer results are unchanged because reply wording does not decide the outcome, so the offline check still prints `hero numbers OK`; only the reply text in traces and output differs.
+
+## Next steps
+
+- [How Playback works](../concepts/overview.md)
+- [Gates and CI](../concepts/gates.md)
+- [Experiments and statistics](../concepts/experiments.md)
+- [Gate a pull request in CI](../guides/ci-gating.md)
+- [Instrument your agent](../guides/instrument-your-agent.md)
+- [playback-eval reference](../reference/cli/playback-eval.md)
+
+---
+
+# Add Playback to your agent
+
+This page shows what to add to an existing agent so you can record its runs, save them as tests and check a change before you ship it. It uses a small order-status agent.
+
+## Before
+
+The agent looks up an order over HTTP, reads the customer from a database, and asks a model for the reply. `scripted_model` stands in for your model client, and `find_customer` for your database query.
+
+```python
+import json
+import os
+import urllib.request
+
+ORDERS_URL = os.environ.get("ORDERS_URL", "http://127.0.0.1:4100")
+
+
+def find_customer(customer_id):
+    return {"name": "Asha", "tier": "gold"}  # your database query
+
+
+def get_order(order_id):
+    with urllib.request.urlopen(f"{ORDERS_URL}/orders/{order_id}") as response:
+        return json.load(response)
+
+
+def scripted_model(prompt):
+    return "Your order has shipped."  # your model call
+
+
+def handle(message):
+    order = get_order("TS-10007")
+    customer = find_customer("C-17")
+    return scripted_model(f"{message} {order} {customer}")
+
+
+if __name__ == "__main__":
+    print(handle("Where is order TS-10007?"))
+```
+
+## After
+
+```python
+import json
+import os
+import urllib.request
+
+import playback as pb
+
+ORDERS_URL = os.environ.get("ORDERS_URL", "http://127.0.0.1:4100")
+
+
+@pb.recorded_tool("find_customer")  # 3. a tool that does not use HTTP
+def find_customer(customer_id):
+    return {"name": "Asha", "tier": "gold"}  # your database query
+
+
+def get_order(order_id):  # HTTP: nothing to add
+    with urllib.request.urlopen(f"{ORDERS_URL}/orders/{order_id}") as response:
+        return json.load(response)
+
+
+def scripted_model(prompt):
+    return "Your order has shipped."  # your model call
+
+
+@pb.agent(name="order-desk")  # 2. the entry point
+def handle(message):
+    order = get_order("TS-10007")
+    customer = find_customer("C-17")
+    prompt = f"{message} {order} {customer}"
+    with pb.llm(provider="offline", model="scripted", messages=[{"role": "user", "content": prompt}]) as call:  # 4
+        reply = scripted_model(prompt)
+        call.record(reply)
+    return reply
+
+
+if __name__ == "__main__":
+    pb.init(service_name="order-desk")  # 1. once, at start-up
+    try:
+        print(handle("Where is order TS-10007?"))
+    finally:
+        pb.shutdown()  # sends what is still queued
+```
+
+## What you add
+
+| # | Add | Needed? | Without it |
+|---|---|---|---|
+| 1 | `pb.init(service_name=...)` once, when your process starts | Yes | Nothing is sent to the server, and HTTP calls are not captured. |
+| 2 | `@pb.agent` on the function that takes one input and runs the agent | Yes, for **Check my change** | The dashboard and `playback-eval check` cannot run your agent. |
+| 3 | `@pb.recorded_tool` on each tool that does not use HTTP (database, MCP over stdio, files, gRPC) | Yes, for each such tool | The tool **runs for real** during a check. |
+| 4 | `pb.llm(...)` around each model call | Recommended | The model call is not listed as a step of the run. |
+
+HTTP calls made with `urllib`, `requests`, `httpx`, `httpx2`, `urllib3` or `aiohttp` need no change. To give one a readable name in the dashboard, wrap it in [`pb.tool`](instrument-your-agent.md#tool-calls). Choose the name before you save tests, because a test's rules refer to steps by name.
+
+## Run it
+
+1. Start the server with `playback-server`.
+2. Run your agent once. The run appears under **Runs** at `http://localhost:4318`.
+3. Open the run and press **Save as test**.
+4. Change your agent, then press **Check my change**, or run `playback-eval check`.
+
+A check calls your function again with the saved input. HTTP calls and recorded tools are answered from the recording. **Model calls are live**, so a check needs your model key, costs what those calls cost and can give a different reply each time.
+
+To use another port, see [Use another port](dashboard.md#use-another-port).
+
+## Before you rely on a check
+
+### Threads are covered, processes are not
+
+Calls made in `threading.Thread`, `ThreadPoolExecutor`, `asyncio` tasks and `asyncio.to_thread` belong to the run, and are recorded and replayed with nothing to add. This starts when `pb.init()` is called.
+
+!!! danger "Other processes reach the real backend"
+    `multiprocessing`, `ProcessPoolExecutor`, subprocesses and task queues run outside your process. Their calls are not recorded, and during a check they go to the real service. Make the hand-off a [recorded tool](../concepts/recording.md#recording-non-http-tools).
+
+### A call that is not in the recording fails the test
+
+The call raises `pb.ReplayMiss`. If your code catches it, for example with `except Exception` around a tool, the test still fails and names the call. This also covers a call that failed with no response while recording, and a response larger than `max_fixture_bytes`, because neither was recorded.
+
+### Everything else runs for real
+
+Writes through a database driver, emails, files and subprocesses happen during a check unless they are recorded tools. Point checks at a test environment. A recorded tool that has no recording at all in a test also runs; see [Recording and fixtures](../concepts/recording.md).
+
+## The entry point
+
+- Decorate a **top-level** function. A method or a nested function is traced but not registered.
+- It takes **one input**. Use a string. A check passes the saved input back as text, so a function that was first called with a dictionary receives a JSON string.
+- The function is registered when it is **first called**, not when the module is imported. Run your agent once, or call `pb.agents.register(handle)`.
+- The registry holds one entry per name for your user account. Two projects that both use the name `handle` overwrite each other, so set `name=`.
+- If you move or rename the file or function, run the agent once again.
+- A check imports your module. Keep start-up code that has side effects under `if __name__ == "__main__":`.
+- Do not call `pb.init()` or `pb.shutdown()` inside the function.
+- Pass `trace=False` only if the function opens its own root span.
+- Keep service addresses the same between recording and checking. A call is matched by its full URL.
+- A check does not see variables you set only in the shell where you ran the agent. Put them in `.env` in the folder you run from, or in `versions`.
+
+To offer a choice of settings when checking, declare versions. Each one is a set of environment variables, applied before your module is imported:
+
+```python
+@pb.agent(name="order-desk", versions={"new-prompt": {"PROMPT_VERSION": "2"}})
+def handle(message):
+    return "done"
+```
+
+## Next steps
+
+- [Local dashboard](dashboard.md): saving tests and reading checks.
+- [Instrument your agent](instrument-your-agent.md): spans, run metadata and the tracing API.
+- [Gate a pull request in CI](ci-gating.md).
+
+---
+
+# Gate a pull request in CI
+
+This guide shows a complete GitHub Actions job that starts a local Playback server, runs an experiment and fails the pull request check when the gate fails.
+
+## Workflow
+
+```yaml
+name: playback-gate
+
+on:
+  pull_request:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playback
+        run: python -m pip install playback
+      - name: Run experiment gate
+        run: |
+          playback-server --memory &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4318/api/health >/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+          playback-eval --server http://127.0.0.1:4318 run eval_config.py --label main
+          playback-eval --server http://127.0.0.1:4318 run eval_config.py --label "pr-${{ github.sha }}" --baseline main --fail-on-regression --min correct_decision=0.9
+```
+
+This job assumes that `eval_config.py` exists in the repository and defines an experiment with a scorer named `correct_decision`. Replace that name and the `0.9` floor with your own scorer and threshold.
+
+The in-memory server (`playback-server --memory`) starts with no datasets or recordings. The first `playback-eval run` creates the baseline experiment `main` in that same server; the second runs the same config with the `pr-<sha>` label and compares against it. For replay, your config needs recorded traces, so either record or push a dataset to this server before the gate step, or use a self-contained inline `items` list; an item without a `traceId` runs live and logs a warning. GitHub Actions runs the step with `bash -e`, so a nonzero exit from either `playback-eval` command fails the job.
+
+## Reading a gate failure
+
+Exit code 1 fails the build. The step log shows the experiment summary first, including each scorer's pass rate and 95% confidence interval, then the paired comparison lines with `REGRESSION`, `IMPROVEMENT` or `NO SIGNIFICANT CHANGE` verdicts and any regressed item IDs. The end of the log shows stderr with `GATE FAILED:` followed by one line per failure:
+
+- `threshold: <scorer> <rate> < required <rate>` when a `--min` floor was missed
+- `regression: <scorer> N item(s) regressed, M improved (McNemar p=0.xxxx)` when `--fail-on-regression` found a significant regression
+
+Exit code 2 means a usage or runtime problem, such as a missing `eval_config.py`, an unreachable server or bad options; it is not a gate failure. See [Exit codes](../reference/exit-codes.md) and [Gates and CI](../concepts/gates.md).
+
+## Local run
+
+Start the server in one terminal and run the two experiments in another:
+
+```text
+playback-server --memory
+playback-eval --server http://127.0.0.1:4318 run eval_config.py --label main
+playback-eval --server http://127.0.0.1:4318 run eval_config.py --label candidate --baseline main --fail-on-regression --min correct_decision=0.9
+```
+
+Use [Configuration](../reference/configuration.md) to set `PLAYBACK_API_KEY` and other environment variables for the server and the CLI.
+
+---
+
+# Local dashboard
+
+The dashboard at `http://localhost:4318` has three pages: **Runs** shows what your agent did, **Tests** holds the runs you saved, and **Checks** tells you whether a change is safe to ship.
+
+## Use another port
+
+`4318` is only the default. Start the server on any free port, then point your agent and the CLI at it:
+
+```bash
+playback-server --port 5000        # or set PORT=5000
+export PLAYBACK_INGEST_URL=http://localhost:5000
+python my_agent.py
+playback-eval check
+```
+
+In PowerShell, use `$env:PLAYBACK_INGEST_URL = "http://localhost:5000"`. You can also put `PLAYBACK_INGEST_URL` in `.env`; call `pb.load_env()` before `pb.init()` so your agent reads it. An address written into your code, as in `pb.init("http://localhost:4318")`, wins over the variable.
+
+**Check my change** in the dashboard uses the port the server is on. `--port 0` picks a free port and prints it.
+
+## First visit
+
+With nothing recorded, the dashboard offers two ways to start, each with Copy buttons.
+
+Try the example:
+
+```text
+pip install playback-examples
+python -m playback_examples.refund_desk.guided
+```
+
+Or connect your own agent by marking the function that runs it:
+
+```python
+import playback as pb
+
+pb.init(service_name="my-agent")
+
+
+@pb.agent
+def handle(message):
+    return "done"
+```
+
+Run your agent once. Its run appears under **Runs**. [Add Playback to your agent](add-to-your-agent.md) shows the full set of changes.
+
+## The example guide
+
+The example adds a short guide with four steps: run it, save a run as a test, check the risky version `2.4.0`, then check the fix `2.4.1`. Steps tick off from what you did with the example, not with your own agents. **Start over** deletes the tests you saved from the example's runs and its check history; runs and starter tests stay. **Remove example** deletes every run, test and check of the example and unregisters it, leaving your own agents alone. **Hide guide** hides it, and **Show example guide** brings it back.
+
+## Runs
+
+Each row says **Worked**, **Problem** or **Failed**, with the input and the answer or error. Filter to **Problems only**, search, choose a time range, or include test runs, which are hidden by default. New runs show a notice above the list; with **Auto-refresh** on, the list updates by itself.
+
+## One run
+
+The top of the page gives the outcome, the question and the answer. **What the agent did** lists one row per step with its duration and success or failure. Select a step to see what was sent, what came back and, for HTTP calls, the request and response. The first failed step is selected for you.
+
+## Save as test
+
+A test is a saved run plus rules. When you check a change, the agent runs again on the same input, and its HTTP and tool calls are answered from the run's recording.
+
+For each step, choose one:
+
+| Choice | Meaning |
+|---|---|
+| Must happen | The agent has to do this. |
+| Only once | Exactly one time. |
+| Never | The agent must not do this. |
+| Ignore | Not checked. |
+
+Every step starts as **Must happen**. A failed step counts as done, and fails the same way again in the test. You can also require words in the reply. If your agent reports a final result with the `playback.expected` attribute, you can require the same result:
+
+```python
+import json
+
+pb.active_span().set_attribute("playback.expected", json.dumps({"decision": "refunded"}))
+```
+
+A summary above **Save test** says in plain words when the test will fail. A test also fails when the agent crashes.
+
+## Tests
+
+**Check my change** runs your registered agent against its own tests that have a recording, plus any test with no agent name. When the server holds more than one agent, the **Agent** picker at the top left chooses which one Runs, Tests and Checks show. If the agent declares versions, pick the one to check. The same check runs from a terminal or CI, and exits `1` when any test fails:
+
+```text
+python -m playback.cli check
+```
+
+## Checks
+
+A check says **Do not ship** when any test failed, listing what broke and how many of those passed earlier. It says **Safe to ship** when all pass, unless there are fewer than 5 tests, which is too few to be confident.
+
+If your change makes a call the recording does not have, the test fails, even when your code [catches the error](add-to-your-agent.md#a-call-that-is-not-in-the-recording-fails-the-test). When that call is intended, **Record the missing call** runs the agent live once and replaces that test's recording.
+
+!!! warning "Recording is a live run"
+    It performs real writes. Use a test backend, never production.
+
+## Registering an agent
+
+`@pb.agent` writes the function's location to `~/.playback/agents.json` (or `$PLAYBACK_HOME/agents.json`) when it first runs. The dashboard only runs code listed there, never anything named by a trace. Decorate a top-level function that takes one input. Options:
+
+```python
+@pb.agent(name="support", versions={"new-prompt": {"PROMPT_VERSION": "2"}})
+def handle(message):
+    return "done"
+```
+
+Each version is a set of environment variables applied during the check.
+
+## Not in the dashboard
+
+Experiment comparisons, dataset editing, alerts and suggestions have no screens. Use the [command line](../reference/cli/playback-eval.md) and the [server API](../reference/api/server.md). Monitors still run and print alerts to the server log.
+
+## Theme and access
+
+The header button cycles system, light and dark. If the server has an API key, the dashboard asks for it and keeps it in this browser. The local dashboard is for one person on one machine.
+
+---
+
+# Build a dataset from real runs
+
+This guide shows how to add a production run to a dataset from the dashboard and how to record fixtures for a prepared item list.
+
+## From the dashboard
+
+Open a run in the dashboard and press **Save as test**. Choose what each step must do, then **Save test**. See [Local dashboard](dashboard.md#save-as-test).
+
+The test goes into the dataset `regressions` through `POST /api/datasets/regressions/from-trace` with `{traceId, expected, name}`. The server reads the trace's first `playback.input` attribute and adds an item:
+
+- the item ID defaults to `trace-<first 8 of traceId>`
+- `source` is set to `"trace"`
+- `traceId` keeps the run's recorded fixtures
+- the dataset gets a new version
+
+If no span has a `playback.input` attribute, the request fails with HTTP 422 and `trace has no playback.input attribute (set it on the root span)`.
+
+Set `playback.input` on the root span of the run, for example on your `pb.span(...)` call or with `root.set_attribute`:
+
+```python
+import playback as pb
+
+pb.init(service_name="refund-desk")
+try:
+    with pb.span("refund-desk.handle", {**pb.run_attributes(agent="refund-desk"),
+                                        "playback.input": "Where is my refund?"}) as root:
+        root.set_attribute("playback.output", "Refund issued.")
+finally:
+    pb.shutdown()
+```
+
+See [Instrument your agent](instrument-your-agent.md) for the full span API.
+
+## From a prepared list
+
+Prepare an `items.json` file:
+
+```json
+[
+  {"id": "shipped", "input": "Where is order TS-10007?", "expected": "shipped", "note": "known good path"},
+  {"id": "refund", "input": "Refund order TS-10008", "expected": "refunded"},
+  {"id": "cancel", "input": "Cancel order TS-10009", "expected": "cancelled"}
+]
+```
+
+Push it to the server with `playback-eval dataset push <name> <file.json>` (add `--server` when the server is not on the default address). The transcript below starts an in-memory server on port 4399, writes `demo.json` with the same three items, pushes `demo-set`, lists datasets and lists experiments; commands are shown for a POSIX shell (Linux, macOS or Git Bash on Windows), and transcript blocks are run and checked by `scripts/run_transcripts.py` from a repository checkout. To follow along by hand, type the commands after `$` and start `playback-server --memory --port 4399` separately. `playback-eval list` prints nothing while the server has no experiments, and the block exits 0.
+
+```transcript name=server-and-dataset service="playback-server --memory --port 4399" wait_port=4399
+$ cat > demo.json <<'EOF'
+[
+  {"id": "shipped", "input": "Where is order TS-10007?", "expected": "shipped"},
+  {"id": "refund", "input": "Refund order TS-10008", "expected": "refunded"},
+  {"id": "cancel", "input": "Cancel order TS-10009", "expected": "cancelled"}
+]
+EOF
+$ playback-eval --server http://127.0.0.1:4399 dataset push demo-set demo.json
+dataset "demo-set" is now v1 (3 items, hash 332e165aa13d)
+$ playback-eval --server http://127.0.0.1:4399 dataset list
+demo-set  v1  3 items (0 with fixtures)  332e165aa13d
+$ playback-eval --server http://127.0.0.1:4399 list
+exit 0
+```
+
+Create `eval_config.py` naming the dataset and defining the agent and scorers:
+
+```python
+from playback.evals import contains_expected, no_errors
+
+
+def agent(input_value, context):
+    return "Order TS-10007 is shipped."
+
+
+def config(ctx):
+    return {
+        "name": "refund-desk",
+        "dataset": "refund-desk-golden",
+        "agent": agent,
+        "scorers": [contains_expected(), no_errors()],
+    }
+```
+
+Then record the items:
+
+```text
+playback-eval dataset record refund-desk-golden eval_config.py
+```
+
+## Recording fixtures for the list
+
+`dataset record` runs each selected item live once, exports the trace to the server and writes the item's `traceId`. Use `--only id1,id2` to limit the run to chosen item IDs:
+
+```text
+playback-eval dataset record refund-desk-golden eval_config.py --only shipped,refund
+```
+
+Re-running the command refreshes the recordings. Items with a `traceId` are counted as `with fixtures` in `playback-eval dataset list`.
+
+!!! warning "Recording runs your agent for real"
+    `dataset record` calls live tools and services, so run it against a healthy sandbox or staging environment. If the agent raises an exception, the item keeps a `recordError` value, the command reports the failures and warns on stderr, and the exit code stays 0.
+
+See [Datasets](../concepts/datasets.md) and [Experiments and statistics](../concepts/experiments.md).
+
+---
+
+# From failing run to passing regression test
+
+This page shows how a real failure becomes a permanent test, and how you know a change did not break it.
+
+## The one idea to hold on to
+
+**We never replay the model; we replay its world.**
+
+When a test runs, your agent code and your model run again, live. The HTTP calls and tool calls around the model are answered from the recording, in the original order, including failures. A recorded `503` comes back as a `503`, every time.
+
+So a passing test means your current code handles those recorded answers correctly. It does not mean a broken backend is fixed, because the backend is not called.
+
+![Diagram: in both modes the agent and model run live. In replay, backend calls are answered from recorded fixtures and the backend is not called; in live mode, calls go to the real backend, which must be running and whose writes persist.](../assets/diagrams/replay-vs-live.svg)
+
+## The steps
+
+![Diagram: find the failing run, make it a test case with an expected outcome, fix the code or the backend, replay against the tape, and let the scorers and gate decide. A backend fix must be re-recorded first because the tape is frozen.](../assets/diagrams/fix-loop.svg)
+
+### 1. Find the failing run
+
+Open **Runs**, choose **Problems only** and open a run. The failed step is already selected, with what was sent and what came back.
+
+### 2. Save it as a test
+
+Press **Save as test**. For each step choose **Must happen**, **Only once**, **Never** or **Ignore**. The choices start from what the run did, so change anything that was wrong. See [Local dashboard](dashboard.md#save-as-test).
+
+For a payment that failed, the test usually asks: does the agent still handle the failure properly? For example, `create_refund` must happen and `create_ticket` must happen.
+
+### 3. Change your agent
+
+Edit the code, prompt or model.
+
+### 4. Check the change
+
+On **Tests**, press **Check my change**, or run:
+
+```text
+python -m playback.cli check
+```
+
+The agent must be registered with `@pb.agent`. No backend needs to be running.
+
+### 5. Read the result
+
+- **Safe to ship:** every test passed. With fewer than 5 tests the dashboard says that is too few to be confident.
+- **Do not ship:** open each broken test and **See the run**.
+- **A call that was never recorded:** your change does something new. If it is wrong, the test found a bug. If it is intended, use **Record the missing call** against a test backend.
+
+## When you fixed the backend
+
+The test still replays the old failure, which is correct: it now reads "the agent survives this outage". To also cover the working path, save a new test from a successful run against the fixed backend.
+
+## Larger evaluations
+
+For custom scorers, repeated trials, statistical comparison of two releases and CI thresholds, write an eval config and use `playback-eval run`. See [Gates and CI](../concepts/gates.md) and [Experiments and statistics](../concepts/experiments.md).
+
+## Where to go next
+
+- [How Playback works](../concepts/overview.md)
+- [Replay](../concepts/replay.md) - matching, misses and `ReplayMiss`.
+- [Recording and fixtures](../concepts/recording.md)
+- [Build a dataset from real runs](datasets-from-runs.md)
+- [Troubleshooting](troubleshooting.md)
+
+---
+
+# Instrument your agent
+
+This guide shows how to instrument a complete agent with Playback spans, model calls, tool calls and run metadata. For the shortest set of changes to an existing agent, start with [Add Playback to your agent](add-to-your-agent.md).
+
+## Start tracing
+
+Call `pb.init()` once at start-up and `pb.shutdown()` when the process ends:
+
+```text
+pb.init(endpoint=None, *, api_key=None, service_name=None, headers=None, flush_interval=1.0,
+        capture_http=True, record_fixtures=True, max_fixture_bytes=262144, skip_hosts=None)
+```
+
+`pb.init()` resolves its settings from the arguments first, then the environment:
+
+- `endpoint` falls back to `PLAYBACK_INGEST_URL`, default `http://localhost:4318`. A trailing `/v1/traces` suffix is stripped and the exporter posts to `<base>/v1/traces`.
+- `api_key` falls back to `PLAYBACK_API_KEY`, default `pb_dev`.
+- `service_name` falls back to `PLAYBACK_SERVICE_NAME`, then `OTEL_SERVICE_NAME`, then `agent`.
+
+Calling `init()` twice is a no-op until `shutdown()` has reset the configuration. When `capture_http` is true, `init()` installs the HTTP capture adapters; `skip_hosts` replaces the host list excluded from recording. The exporter batches finished spans every `flush_interval` seconds or at 100 spans. Call `pb.flush()` to send queued spans now, and `pb.shutdown()` to flush, stop the exporter and remove HTTP capture.
+
+Without `init()`, spans are still created so local evaluations can collect them, but nothing is exported. Tracing never raises into agent code. Export errors are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set.
+
+You can call `pb.load_env()` once before `init()` to read a `.env` file; the CLI and server do this automatically. See [Configuration](../reference/configuration.md).
+
+## Mark your agent's entry point
+
+```python
+import playback as pb
+
+pb.init(service_name="my-agent")
+
+
+@pb.agent
+def handle(message):
+    return "done"
+```
+
+`@pb.agent` traces each call, stores the input and output, and registers the function on this machine so the dashboard and `playback-eval check` can run it. Use it on a top-level function that takes one input. Pass `trace=False` if the function already opens its own root span. See [Local dashboard](dashboard.md#registering-an-agent).
+
+## Spans and metadata
+
+`pb.span(name, attributes=None, *, kind="internal", root=False, trace_id=None)` is a context manager that makes the span active for its block. It is a child of the active span unless `root=True`, in which case it starts a new trace. The active span lives in a `ContextVar`, so it follows function calls and `await`s and each worker thread or asyncio task keeps its own. Exceptions are recorded on the span with status `error` and re-raised; the span always ends, and a normal exit sets status `ok` if it is still unset.
+
+`Span` provides `set_attribute`, `set_attributes`, `add_event`, `record_exception`, `set_status`, `to_dict` and the `traceparent` property. `pb.active_span()` returns the active span and `pb.current_trace_id()` returns its trace ID.
+
+`pb.run_attributes(...)` maps identity and deployment metadata to canonical attribute names from `ATTR_KEYS`:
+
+| Argument | Attribute |
+|---|---|
+| `session` | `session.id` |
+| `conversation` | `gen_ai.conversation.id` |
+| `user` | `user.id` |
+| `agent` | `gen_ai.agent.name` |
+| `environment` | `deployment.environment.name` |
+| `version` | `service.version` |
+| `release` | `langfuse.release` |
+| `tags` | `langfuse.tags` |
+| `metadata` | `gen_ai.metadata` |
+
+`pb.set_default_run_attributes(...)` stores defaults that `run_attributes()` applies when an argument is not given explicitly. Store the user input on the root span as `playback.input` for datasets and replay, and the answer as `playback.output` for the dashboard.
+
+## Model calls
+
+`pb.llm(*, provider="unknown", model="unknown", messages=None, system=None, temperature=None, max_tokens=None, agent=None, record_inputs=True, record_outputs=True)` opens a client span named `chat <model>` and yields an `LLMCall`. Call `call.record(text=None, *, input_tokens=None, output_tokens=None, model=None, cost_usd=None)` with the response. It writes the `gen_ai.*` attributes (`gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, request settings and usage counts), records inputs under `gen_ai.input.messages` and outputs under `gen_ai.output.messages` when enabled, and stores an explicit `playback.cost_usd` when given. Model calls stay live; they are never recorded or replayed.
+
+## Tool calls
+
+`pb.tool(name, arguments=None)` opens a `tool <name>` span and yields a `ToolCall`; call `result(value)` to record the result and return it. The span carries `gen_ai.operation.name="execute_tool"`, `gen_ai.tool.name`, `gen_ai.tool.call.arguments` and `gen_ai.tool.call.result`. `pb.tool` traces a call but cannot skip its own body, so it cannot replay a tool. For recorded and replayable tools use `@pb.recorded_tool`, `pb.run_tool` or `pb.arun_tool` as described in [Recording and fixtures](../concepts/recording.md).
+
+## Decorator and capture_run
+
+`@pb.traced(name=None, **attributes)` wraps a sync or async function in a span whose name defaults to `fn.__qualname__` and whose attributes are the keyword arguments.
+
+`pb.capture_run(name, attributes, fn)` runs `fn(span)` in a root span and returns `RunResult(value, error, trace_id, spans, latency_ms)`. If `fn` returns an awaitable, `capture_run` awaits it on a private event loop. Exceptions from `fn` are stored in `error` instead of being raised, so callers can inspect the trace of a failed run. Experiments use `capture_run` for each trial.
+
+## Complete agent
+
+This offline example uses only the standard library and `playback`. It starts and stops tracing inside the handler to stay self-contained; do not do that in a function marked with `@pb.agent`. Replace `scripted_model` with a call through `playback.providers` or your own provider client when you connect a model.
+
+```python
+import playback as pb
+
+ORDERS = {"TS-10007": {"status": "shipped"}}
+
+
+def scripted_model(prompt):
+    # Replace this rule with a real provider call when you connect a model.
+    return "Order TS-10007 is shipped."
+
+
+@pb.traced("orders.lookup")
+def lookup_order(order_id):
+    return ORDERS.get(order_id, {"status": "unknown"})
+
+
+def handle_message(message):
+    pb.init(service_name="instrument-example")
+    try:
+        with pb.span("agent.handle", {**pb.run_attributes(agent="order-desk", environment="local"),
+                                      "playback.input": message}) as root:
+            with pb.llm(provider="offline", model="offline-rules",
+                        messages=[{"role": "user", "content": message}]) as call:
+                reply = scripted_model(message)
+                call.record(reply, input_tokens=0, output_tokens=0)
+            with pb.tool("lookup_order", {"order_id": "TS-10007"}) as tool_call:
+                order = tool_call.result(lookup_order("TS-10007"))
+            answer = f"Order TS-10007 is {order['status']}."
+            root.set_attribute("playback.output", answer)
+            return answer
+    finally:
+        pb.shutdown()
+
+
+if __name__ == "__main__":
+    print(handle_message("Where is order TS-10007?"))
+```
+
+---
+
+# Use any OpenAI-compatible model
+
+This guide shows how to select a model provider with four `.env` settings, use a custom OpenAI-compatible endpoint and switch the optional LLM judge on.
+
+## The four settings
+
+The agent's model is configured by four settings in `.env` or the real environment:
+
+- `LLM_PROVIDER`: the provider name
+- `LLM_URL`: the API endpoint; optional for built-in providers, required for any other name
+- `LLM_API_KEY`: the provider credential
+- `LLM_MODEL`: the model ID
+
+```text
+LLM_PROVIDER=openai
+LLM_URL=
+LLM_API_KEY=sk-your-key
+LLM_MODEL=gpt-6.2-astra
+```
+
+Empty values mean "not set". Real environment variables win over the file unless `load_env(override=True)` is used. The `playback-eval` CLI, the server and the connector load `.env` automatically; in your own code call `pb.load_env()` once at start-up. See [Configuration](../reference/configuration.md) for the `.env` rules.
+
+## Built-in providers
+
+`providers.BUILTIN` defines these providers:
+
+| Provider | API | Default URL | Key | Default model |
+|---|---|---|---|---|
+| `anthropic` | Anthropic Messages (`anthropic` SDK) | SDK default `https://api.anthropic.com` | Required | `claude-opus-5-5` |
+| `openai` | OpenAI-compatible (`openai` SDK) | `https://api.openai.com/v1` | Required | `gpt-6.2-astra` |
+| `openrouter` | OpenAI-compatible (`openai` SDK) | `https://openrouter.ai/api/v1` | Required | Set `LLM_MODEL` |
+| `groq` | OpenAI-compatible (`openai` SDK) | `https://api.groq.com/openai/v1` | Required | Set `LLM_MODEL` |
+| `together` | OpenAI-compatible (`openai` SDK) | `https://api.together.xyz/v1` | Required | Set `LLM_MODEL` |
+| `mistral` | OpenAI-compatible (`openai` SDK) | `https://api.mistral.ai/v1` | Required | Set `LLM_MODEL` |
+| `deepseek` | OpenAI-compatible (`openai` SDK) | `https://api.deepseek.com/v1` | Required | Set `LLM_MODEL` |
+| `xai` | OpenAI-compatible (`openai` SDK) | `https://api.x.ai/v1` | Required | Set `LLM_MODEL` |
+| `gemini` | OpenAI-compatible (`openai` SDK) | `https://generativelanguage.googleapis.com/v1beta/openai/` | Required | Set `LLM_MODEL` |
+| `ollama` | OpenAI-compatible (`openai` SDK) | `http://127.0.0.1:11434/v1` | Not required | Set `LLM_MODEL` |
+
+`anthropic` uses the Anthropic Messages API through the `anthropic` package. Every other provider is an OpenAI-compatible Chat Completions endpoint through the `openai` package. `LLM_URL` overrides the default URL when set. An empty `LLM_PROVIDER` or `offline` means no model is configured; `providers.resolve()` raises `ProviderConfigError` when a model is needed.
+
+## A custom endpoint
+
+Any other non-empty `LLM_PROVIDER` value is treated as an OpenAI-compatible endpoint. `LLM_URL` is required, `LLM_MODEL` is required with no default, and `LLM_API_KEY` is needed only if the endpoint requires one; otherwise the placeholder key `not-needed` is sent.
+
+```text
+LLM_PROVIDER=gateway
+LLM_URL=https://llm.example.internal/v1
+LLM_API_KEY=your-gateway-key
+LLM_MODEL=company-model
+```
+
+Missing settings raise `ProviderConfigError` and name the variable to set: `<PREFIX>_PROVIDER`, `<PREFIX>_URL`, `<PREFIX>_API_KEY` or `<PREFIX>_MODEL`. Explicit arguments to `providers.resolve()` take precedence over these environment values, which take precedence over provider defaults.
+
+## The LLM judge
+
+`llm_judge` is the scorer for grading an agent answer against a rubric. It is off by default:
+
+- `JUDGE_ENABLED`, default false, accepts `1`, `true`, `yes` or `on` case-insensitively.
+- When it is off, `llm_judge()` returns a disabled scorer (`enabled=False`, reason `"JUDGE_ENABLED is off"`) that is omitted from experiments.
+- When it is on, the judge uses `JUDGE_PROVIDER`, `JUDGE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL`.
+- Each empty `JUDGE_*` value falls back to the matching `LLM_*` value only when `JUDGE_PROVIDER` is empty or equals `LLM_PROVIDER`. A different `JUDGE_PROVIDER` does not inherit `LLM_*` values: a different built-in provider uses its own default URL and default model where one exists (set `JUDGE_MODEL` where it has no default) and needs its own `JUDGE_API_KEY`; only a custom judge provider requires its own `JUDGE_URL` and `JUDGE_MODEL`, and its own key if the endpoint requires one.
+- If `JUDGE_ENABLED` is on and no judge model is configured, `providers.resolve_judge()` raises `ProviderConfigError` when the eval config is built, before any item runs.
+
+`complete=` or `enabled=` passed to `llm_judge()` overrides the switch. Supplying `complete=` enables the scorer unless `enabled=False` is also given. The judge passes an item when its score is at least `threshold` (default `0.7`).
+
+## What stays live
+
+The resolved endpoint host is added to the live-host list with `add_live_hosts` unless it is already skipped. Model calls are therefore traced but never recorded or replayed. See [Recording and fixtures](../concepts/recording.md) and [Replay](../concepts/replay.md).
+
+The optional provider packages are extras: install `playback[claude]` for `anthropic` or `playback[openai]` for `openai`. In code, `playback.providers` exposes `resolve()`, `complete(...)`, `anthropic_client(...)` and `openai_client(...)`.
+
+---
+
+# Troubleshooting
+
+This page lists common Playback failures with their cause and fix.
+
+## Nothing shows in the dashboard
+
+### Cause
+
+The server is not running or the agent points somewhere else. `pb.init()` exports to `PLAYBACK_INGEST_URL` or its `endpoint` argument, default `http://localhost:4318`; the dashboard is at `http://127.0.0.1:4318`.
+
+Other causes:
+
+- `pb.init()` was never called: spans are still created for local evaluation but nothing is exported.
+- The process exited before the exporter sent its batch. The exporter sends every `flush_interval` (1.0 second) or at 100 spans and flushes at interpreter exit, but a process ended abruptly or before the batch drains can lose spans.
+- Trace export failed quietly. Export and HTTP error diagnostics are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set to any non-empty value. A 401 from the server appears in that output.
+- The dashboard **Runs** list hides test runs by default. The `experiment` query parameter defaults to `exclude`, which hides experiment and replayed traces; normal production traces still appear.
+
+### Fix
+
+Start `playback-server` and check `GET http://127.0.0.1:4318/api/health`. Call `pb.init()` and `pb.flush()` or `pb.shutdown()` at the end of the process. Set `PLAYBACK_LOG_LEVEL=1` to see export errors. To show experiment or replayed traces, use `GET /api/traces?experiment=include` or `experiment=only`.
+
+## A 401 from the server
+
+### Cause
+
+Starting the server with `PLAYBACK_API_KEY` or `--key` enables authentication on every API and ingest request. Clients must send the same key: `ServerClient` and the CLI send `x-playback-key` from `--key` or `PLAYBACK_API_KEY`, and `pb.init()` sends its `api_key` argument or `PLAYBACK_API_KEY`. A missing or different key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`, and `ServerClient` adds the hint `(the server has auth on: set PLAYBACK_API_KEY or pass --key to the CLI)`.
+
+The dashboard also asks for the key when auth is on. It shows `This server needs an API key.` and keeps the entered key in this browser only.
+
+### Fix
+
+Use the same key everywhere: pass `--key` to `playback-eval` or `playback-connector`, set `PLAYBACK_API_KEY` for agents and the CLI, or pass `api_key=` to `pb.init()`. Enter the key in the dashboard prompt if it asks. On a trusted network you can instead start the server without a key. See [Configuration](../reference/configuration.md).
+
+## Port already in use
+
+### Cause
+
+Another `playback-server` process owns the port. The server reports:
+
+```text
+port <n> on <host> is already in use (is another server already running?). Stop it, or choose another port with PORT=<n>.
+```
+
+On Windows the server binds exclusively so a second server cannot share the port; on other systems the bind raises as well. `playback-server` catches `PortInUseError`, prints the message to stderr and exits with code 1.
+
+### Fix
+
+Stop the other server, or pass `--port <n>` or set `PORT=<n>` to use another port. `--port 0` asks the operating system for a free port. See [Exit codes](../reference/exit-codes.md).
+
+## ReplayMiss
+
+### Cause
+
+A `ReplayMiss` has one of two messages:
+
+- `playback replay: no recorded fixture for <METHOD> <url>`
+- `playback replay: no recorded result for tool <name>(<json>)`
+
+It means the agent made an HTTP or tool call with no matching recording. Common reasons are a changed URL, query, body or tool arguments, a new call, a queue exhausted with `on_exhausted="error"`, or a tool with `strict_tools=True` and no recording of that name. The attempted call is kept on the span as `playback.replay_miss` or `playback.tool_replay_miss`. `ReplayMiss` is intentionally not an `OSError`, `URLError` or HTTP client exception, so normal network error handling does not hide it.
+
+### Fix
+
+Re-record the item (`playback-eval dataset record` or replay the run), adjust matching with `ignore_query_params`, `ignore_body_keys` or `ignore_args`, or deliberately allow live calls with `on_miss="passthrough"` in the replay options. See [Replay](../concepts/replay.md) and [Build a dataset from real runs](datasets-from-runs.md).
+
+## A scorer shows 0% because it applied to no items
+
+### Cause
+
+A scorer that applied to no item has `n == 0` and is printed as `n/a  (did not apply to any item)`, not as a pass rate; in the summary its stored rate is zero. Typical causes are `contains_expected` on items with no `expected` value, `llm_judge` switched off with `JUDGE_ENABLED` false or returning `None`, any scorer returning `None`, or a judge returning `None` for an item whose agent raised an error. A disabled scorer is left out of the run. Threshold gates skip a scorer with `n == 0` and do not fail; if the scorer was disabled the CLI prints `(threshold for <name> not applied: the scorer is disabled)`.
+
+### Fix
+
+Set `expected` values on the dataset items, enable the judge with `JUDGE_ENABLED=true` and judge model settings, or use a scorer that applies to your outputs. Check whether the result is `n/a` (the scorer applied to no item) or `0%` (it applied and every trial failed). See [Experiments and statistics](../concepts/experiments.md) and [Use any OpenAI-compatible model](model-providers.md).
+
+## Tests pass offline but not live
+
+### Cause
+
+Offline evaluations replay recorded HTTP and tool fixtures, but model calls stay live by design. In live mode (`--live`, or an item with no recorded `traceId`), the agent also calls your real tools and services. Differences between an offline run and a live run can come from changed tools or backend data, network, auth or rate limits, time-dependent code (`date.today()` is not replayed), caches and the model itself. This is expected behaviour, not a Playback bug.
+
+### Fix
+
+Use replay for deterministic regression detection and run live trials intentionally when you need real dependencies. Record against a stable sandbox or staging environment, and re-record the item when a tool or its data changes. Keep the model, prompt and configuration the same when comparing runs. See [Replay](../concepts/replay.md), [Recording and fixtures](../concepts/recording.md) and [Experiments and statistics](../concepts/experiments.md).
+
+## A check passes but the real backend was called
+
+**Cause:** the call was made in another process (`multiprocessing`, a subprocess, a task queue), by a tool that does not use HTTP and is not marked, or from a thread when `pb.init()` had not been called.
+
+**Fix:** mark the hand-off or tool with `@pb.recorded_tool`, or call `pb.init()` at start-up, then record the test again. See [Add Playback to your agent](add-to-your-agent.md#before-you-rely-on-a-check).
+
+---
+
+# Home
+
+Playback is a self-hosted Python toolkit that traces an LLM agent's runs, records its HTTP and tool calls as fixtures, replays them in experiments, gates CI and monitors production.
+
+We never replay the model; we replay its world.
+
+## The loop
+
+1. **Trace** - instrument the agent with spans so each run has a trace, token usage and latency. See [Instrument your agent](guides/instrument-your-agent.md) and [How Playback works](concepts/overview.md).
+2. **Record** - HTTP requests and non-HTTP tool calls inside spans are stored as fixtures on the trace. See [Recording and fixtures](concepts/recording.md).
+3. **Replay** - experiments answer recorded HTTP and tool calls from those fixtures while the model call stays live. See [Replay](concepts/replay.md).
+4. **Evaluate** - run dataset items in trials, score them, and compare a candidate with a baseline using Wilson intervals and the McNemar test. See [Experiments and statistics](concepts/experiments.md).
+5. **Gate CI** - turn pass-rate thresholds and significant regressions into an exit code. See [Gates and CI](concepts/gates.md).
+6. **Monitor** - watch production errors, distribution drift and latency outliers, then draft regression tests from failed runs. See [Monitors and suggestions](concepts/monitors.md).
+
+## Install and run
+
+```text
+pip install playback
+playback-server
+playback-eval --help
+```
+
+Playback requires Python 3.10 or later and uses only the standard library at runtime. The `playback` package has no required dependencies; its extras are optional. It is licensed under Apache-2.0.
+
+## Check a change
+
+Mark the function that runs your agent with `@pb.agent`, save a run as a test in the dashboard, then press **Check my change** or run `playback-eval check`. See [Local dashboard](guides/dashboard.md).
+
+## Where to go next
+
+- Getting started: [Install](getting-started/install.md) and [Quickstart (5 minutes)](getting-started/quickstart.md).
+- New to the workflow: [From failing run to passing regression test](guides/first-regression-test.md) - replay vs live, expected outcomes, baselines and gates, in plain words.
+- Concepts: start with [How Playback works](concepts/overview.md) and follow the loop pages.
+- Reference: the [command line reference](reference/cli/index.md), [Python API](reference/api/index.md), [configuration](reference/configuration.md) and [wire protocol](reference/wire-protocol.md).
+- Connector: the [Playback Connector](connector/index.md) lets a hosted Playback app start jobs in your environment.
+
+A hosted Playback app is available at https://app.getplayback.dev.
+
+---
+
+# Connector
+
+This page is the generated API reference for the Playback Connector package.
+
+The `playback_connector` package exports `Connector`, `build_argv` and `main`.
+
+::: playback_connector
+    options:
+      docstring_options:
+        warnings: false
+
+---
+
+# Experiments
+
+This page is the generated API reference for experiments, comparison and statistics.
+
+::: playback.evals
+    options:
+      docstring_options:
+        warnings: false
+
+::: playback.compare
+    options:
+      docstring_options:
+        warnings: false
+
+::: playback.stats
+    options:
+      docstring_options:
+        warnings: false
+
+---
+
+# Python API
+
+This page explains how the Python API reference is organised and how examples import it.
+
+Examples in these pages import the package as:
+
+```python
+import playback as pb
+```
+
+The API reference is generated by mkdocstrings from the public docstrings of these modules:
+
+- [Tracing](tracing.md): the `playback` package and `playback.tracing`
+- [Recording and replay](recording.md): `playback.fixtures`, `playback.tools` and `playback.capture`
+- [Experiments](evals.md): `playback.evals`, `playback.compare` and `playback.stats`
+- [Local server](server.md): `playback.server`
+- [Connector](connector.md): `playback_connector`
+
+Each page renders the public names and signatures directly from the code, so this index does not repeat them. For prose explanations and workflows, see [How Playback works](../../concepts/overview.md) and the other concept and guide pages.
+
+---
+
+# Recording and replay
+
+This page is the generated API reference for recording, fixtures and replay.
+
+::: playback.fixtures
+    options:
+      docstring_options:
+        warnings: false
+
+::: playback.tools
+    options:
+      docstring_options:
+        warnings: false
+
+::: playback.capture
+    options:
+      docstring_options:
+        warnings: false
+
+---
+
+# Local server
+
+This page is the generated API reference for the local Playback server.
+
+The `playback.server` package exports `App`, `ServerHandle` and `start_server`.
+
+::: playback.server
+    options:
+      docstring_options:
+        warnings: false
+
+---
+
+# Tracing
+
+This page is the generated API reference for tracing in `playback.tracing` and the names re-exported from `playback`.
+
+::: playback.tracing
+    options:
+      docstring_options:
+        warnings: false
+
+::: playback
+    options:
+      docstring_options:
+        warnings: false
+
+---
+
+# Command line reference
+
+One page for every command and sub-command, generated from its argument parser so the reference cannot drift.
+
+## Commands
+
+- [playback-connector](playback-connector.md) — Connect a machine to the Playback app and run the jobs it claims.
+- [playback-eval](playback-eval.md) — Run experiments, record fixtures, manage datasets and gate CI.
+    - [check](playback-eval-check.md) — Run every recorded test against an agent registered with @pb.agent.
+    - [compare](playback-eval-compare.md) — Compare two experiments.
+    - [dataset](playback-eval-dataset.md) — Push, record or list datasets.
+    - [list](playback-eval-list.md) — List experiments recorded on the server.
+    - [replay](playback-eval-replay.md) — Replay one recorded run against an eval config.
+    - [run](playback-eval-run.md) — Run an experiment in replay mode or live and optionally gate the result.
+- [playback-server](playback-server.md) — Run the local Playback server with OTLP/JSON ingest, REST API and dashboard.
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-connector
+
+Connect a machine to the Playback app and run the jobs it claims.
+
+## Usage
+
+```text
+usage: playback-connector [-h] [--server SERVER] [--key KEY]
+                          --config NAME=PATH [--name NAME] [--no-output]
+                          [--log-wire] [--once]
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --server | SERVER | — | — |
+| --key | KEY | — | — |
+| --config | NAME=PATH | [] | an eval config this connector may run, e.g. refund-desk=eval_config.py (repeatable) |
+| --name | NAME | — | — |
+| --no-output | — | False | do not send the job's console output to the app |
+| --log-wire | — | False | print every request to the app (with its body) to stderr |
+| --once | — | False | run at most one job, then exit (for CI and tests) |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | normal shutdown |
+| 2 | usage or configuration error |
+
+## Examples
+
+### Run one job and exit
+
+```text
+playback-connector --server https://playback.example --key pb_project_key --config refund-desk=eval_config.py --once
+```
+
+### Register two configs without sharing job output
+
+```text
+playback-connector --config refund-desk=eval_config.py --config billing=eval_config.py --no-output --log-wire
+```
+
+## Notes
+
+- The server URL falls back to PLAYBACK_INGEST_URL, then http://localhost:4318.
+- An API key with scope write is required; it falls back to PLAYBACK_API_KEY.
+- The connector name defaults to the machine hostname.
+- A .env file in the current folder is loaded before options are resolved.
+- Console output that is sent has obvious secrets masked first.
+
+## See also
+
+- [connector/index](../../connector/index.md)
+- [connector/how-it-works](../../connector/how-it-works.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval check
+
+Run every recorded test against an agent registered with @pb.agent.
+
+## Usage
+
+```text
+usage: playback-eval check [-h] [--agent AGENT] [--version VERSION]
+                           [--record DATASET:ITEM_ID]
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --agent | AGENT | — | agent name; optional when only one is registered |
+| --version | VERSION | — | one of the versions the agent declares |
+| --record | DATASET:ITEM_ID | — | instead of checking, record this one test again LIVE (use a test backend) |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | every test passed |
+| 1 | at least one test failed |
+| 2 | usage or runtime error |
+
+## Examples
+
+### Check the current code
+
+```text
+playback-eval check
+```
+
+### Check one declared version
+
+```text
+playback-eval check --agent refund-desk --version 2.4.0
+```
+
+## Notes
+
+- Tests replay their recordings, so no live backend is called.
+- Tests without a recording are skipped.
+
+## See also
+
+- [reference/exit-codes](../exit-codes.md)
+- [guides/ci-gating](../../guides/ci-gating.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval compare
+
+Compare two experiments.
+
+## Usage
+
+```text
+usage: playback-eval compare [-h] baseline candidate
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+| baseline | — |
+| candidate | — |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 2 | usage or runtime error |
+
+## Examples
+
+### Compare a baseline and a candidate
+
+```text
+playback-eval compare exp_baseline123 exp_candidate456
+```
+
+## Notes
+
+- The comparison reports per-scorer differences and significant regressions.
+
+## See also
+
+- [concepts/experiments](../../concepts/experiments.md)
+- [reference/exit-codes](../exit-codes.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval dataset
+
+Push, record or list datasets.
+
+## Usage
+
+```text
+usage: playback-eval dataset [-h] [--only ITEM_ID[,ITEM_ID]]
+                             {push,record,list} [name] [file]
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+| action | — |
+| name | — |
+| file | — |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --only | ITEM_ID[,ITEM_ID] | — | — |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 2 | usage or runtime error |
+
+## Examples
+
+### List datasets
+
+```text
+playback-eval dataset list
+```
+
+### Record a dataset from live runs
+
+```text
+playback-eval dataset record refund-desk eval_config.py --only item-1,item-2
+```
+
+### Push a dataset file
+
+```text
+playback-eval dataset push refund-desk items.json
+```
+
+## Notes
+
+- Record runs each item live once and attaches the recorded trace as its fixture.
+- Push accepts a JSON list of items or an object with an items key.
+
+## See also
+
+- [concepts/datasets](../../concepts/datasets.md)
+- [guides/datasets-from-runs](../../guides/datasets-from-runs.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval list
+
+List experiments recorded on the server.
+
+## Usage
+
+```text
+usage: playback-eval list [-h] [--name NAME]
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --name | NAME | — | — |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 2 | usage or runtime error |
+
+## Examples
+
+### List experiments
+
+```text
+playback-eval list
+```
+
+### Filter by experiment name
+
+```text
+playback-eval list --name refund-desk
+```
+
+## Notes
+
+- Each row shows the experiment ID, name, label, dataset version, mode and scorer scores.
+
+## See also
+
+- [concepts/experiments](../../concepts/experiments.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval replay
+
+Replay one recorded run against an eval config.
+
+## Usage
+
+```text
+usage: playback-eval replay [-h] [--label LABEL] [--set K=V]
+                            [--item DATASET:ITEM_ID]
+                            trace_id config
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+| trace_id | — |
+| config | — |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --label | LABEL | — | — |
+| --set | K=V | [] | — |
+| --item | DATASET:ITEM_ID | — | score against this dataset item's expected outcome (the run must be its recording or any run) |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 1 | gate failed |
+| 2 | usage or runtime error |
+
+## Examples
+
+### Replay a recorded trace
+
+```text
+playback-eval replay trace_0123abcd eval_config.py --label replay-check --set variant=v2
+```
+
+### Replay a trace against a dataset item
+
+```text
+playback-eval replay trace_0123abcd eval_config.py --item refund-desk:item-1
+```
+
+## Notes
+
+- A replay needs a trace whose root span recorded playback.input.
+- Replays run in replay mode only, so the agent itself is not called.
+
+## See also
+
+- [concepts/replay](../../concepts/replay.md)
+- [concepts/recording](../../concepts/recording.md)
+- [reference/exit-codes](../exit-codes.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval run
+
+Run an experiment in replay mode or live and optionally gate the result.
+
+## Usage
+
+```text
+usage: playback-eval run [-h] [--label LABEL] [--baseline BASELINE] [--live]
+                         [--strict-replay] [--set K=V] [--trials TRIALS]
+                         [--fail-on-regression] [--min SCORER=RATE] [--json]
+                         [--only ITEM_ID[,ITEM_ID]]
+                         config
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+| config | — |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --label | LABEL | — | — |
+| --baseline | BASELINE | — | — |
+| --live | — | False | — |
+| --strict-replay | — | False | — |
+| --set | K=V | [] | — |
+| --trials | TRIALS | — | — |
+| --fail-on-regression | — | False | — |
+| --min | SCORER=RATE | [] | — |
+| --json | — | False | print only the result as JSON on stdout (progress goes to stderr) |
+| --only | ITEM_ID[,ITEM_ID] | — | — |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 1 | gate failed (threshold or significant regression) |
+| 2 | usage or runtime error |
+
+## Examples
+
+### Run an experiment with a gate
+
+```text
+playback-eval run eval_config.py --label candidate --fail-on-regression --min accuracy=0.9
+```
+
+### Run an experiment live with trials
+
+```text
+playback-eval run eval_config.py --live --trials 3
+```
+
+## Notes
+
+- Replay runs reuse recorded fixtures; live runs call the agent and record new traces.
+- Per-scorer thresholds are passed as SCORER=RATE values.
+- Use the JSON output option in CI when another tool consumes the result.
+
+## See also
+
+- [concepts/experiments](../../concepts/experiments.md)
+- [guides/ci-gating](../../guides/ci-gating.md)
+- [reference/exit-codes](../exit-codes.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-eval
+
+Run experiments, record fixtures, manage datasets and gate CI.
+
+## Usage
+
+```text
+usage: playback-eval [-h] [--server SERVER] [--key KEY]
+                     [--result-file RESULT_FILE]
+                     {run,replay,dataset,check,compare,list} ...
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --server | SERVER | — | — |
+| --key | KEY | — | — |
+| --result-file | RESULT_FILE | — | — |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | ok |
+| 1 | gate failed (threshold or significant regression) |
+| 2 | usage or runtime error |
+
+## Examples
+
+### List experiments through a local server
+
+```text
+playback-eval --server http://localhost:4318 --key pb_dev list
+```
+
+### Show global options
+
+```text
+playback-eval --help
+```
+
+## Notes
+
+- The server URL falls back to PLAYBACK_INGEST_URL, then http://localhost:4318.
+- The API key falls back to PLAYBACK_API_KEY, then pb_dev.
+- A .env file in the current folder is loaded before options are resolved.
+
+## See also
+
+- [reference/exit-codes](../exit-codes.md)
+- [reference/configuration](../configuration.md)
+- [guides/ci-gating](../../guides/ci-gating.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# playback-server
+
+Run the local Playback server with OTLP/JSON ingest, REST API and dashboard.
+
+## Usage
+
+```text
+usage: playback-server [-h] [--host HOST] [--port PORT] [--data-dir DATA_DIR]
+                       [--memory] [--key KEY] [--quiet]
+```
+
+## Arguments
+
+| Name | Description |
+| --- | --- |
+
+## Options
+
+| Flag | Argument | Default | Description |
+| --- | --- | --- | --- |
+| -h, --help | — | — | show this help message and exit |
+| --host | HOST | — | address to listen on [HOST, default 127.0.0.1; 0.0.0.0 for other machines] |
+| --port | PORT | — | port, 0 picks a free one [PORT, default 4318] |
+| --data-dir | DATA_DIR | default | where db.json is kept [PLAYBACK_DATA_DIR, default ./data] |
+| --memory | — | False | keep everything in memory only (nothing written to disk) |
+| --key | KEY | — | require this API key on every request [PLAYBACK_API_KEY] |
+| --quiet | — | False | print nothing but errors |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | normal shutdown |
+| 1 | the requested port is already in use or startup failed |
+
+## Examples
+
+### Start the server on a custom port
+
+```text
+playback-server --port 4318 --data-dir ./data
+```
+
+### Run in memory without normal output
+
+```text
+playback-server --memory --quiet
+```
+
+## Notes
+
+- The host falls back to HOST, then 127.0.0.1.
+- The port falls back to PORT, then 4318.
+- The data directory falls back to PLAYBACK_DATA_DIR, then ./data.
+- The API key falls back to PLAYBACK_API_KEY; when set, every request must present it.
+- A .env file in the current folder is loaded after options are parsed.
+
+## See also
+
+- [reference/configuration](../configuration.md)
+- [guides/ci-gating](../../guides/ci-gating.md)
+
+<!-- generated by scripts/gen_cli_docs.py; edit docs-site/cli_extras.json -->
+
+---
+
+# Configuration
+
+This page lists every environment variable Playback reads, its default and effect, and the rules for `.env` files.
+
+## Variables
+
+| Variable | Default | Used by | Effect |
+|---|---|---|---|
+| `PLAYBACK_ENV_FILE` | `.env` in the current directory | SDK dotenv loader, CLI, server, connector | Path to the dotenv file; an explicit `load_env(path)` argument takes precedence; if the named path is missing, no `.env` fallback is used. |
+| `PLAYBACK_INGEST_URL` | `http://localhost:4318` | `init`, `ServerClient`, CLI `--server` fallback, connector `--server` fallback | Server base URL; `init` strips a trailing `/v1/traces` suffix; the CLI and client use the URL as the base. |
+| `PLAYBACK_API_KEY` | `pb_dev` for the SDK, CLI and `ServerClient`; unset for server auth; required for the connector | Request key sent as `x-playback-key` | When set on `start_server` or passed as `--key`, API and ingest requests must present it; `GET /` (dashboard HTML), `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2`, `/fonts/jetbrains-mono.woff2` and `OPTIONS` bypass auth; the connector requires a non-empty key. |
+| `PLAYBACK_SERVICE_NAME` | `OTEL_SERVICE_NAME`, else `agent` | `init` export resource `service.name` | Exported service name. |
+| `OTEL_SERVICE_NAME` | `agent` when `PLAYBACK_SERVICE_NAME` is unset | `init` | Fallback service name. |
+| `PLAYBACK_LIVE_HOSTS` | empty | fixtures loader, read at package import | Comma-separated hosts or host:port entries kept live and never recorded or replayed; lowercased and blank entries ignored; host entries match subdomains and host:port entries match exactly. |
+| `PLAYBACK_LOG_LEVEL` | unset | `tracing._log` | Any non-empty value prints trace export error diagnostics to stderr. |
+| `PLAYBACK_HOME` | `~/.playback` | `playback.agents` | Folder holding `agents.json`, the agents registered with `@pb.agent`. |
+| `PLAYBACK_CHECK` | unset | `playback.agents` | Set to `1` by `playback-eval check` while it runs your agent, so the check does not rewrite the agent's registration. Do not set it yourself. |
+| `PLAYBACK_PRICING` | built-in `DEFAULT_PRICES` | `pricing.load_prices` | Path to a JSON object mapping model prefix to `[input_usd_per_million, output_usd_per_million]`; the longest matching prefix wins; an invalid or unreadable file is silently ignored; unknown models cost 0 and flag the trace `unknownPricing` when token counts are non-zero. |
+| `PLAYBACK_DATA_DIR` | `data` directory beside the installed package (repository-root `data/` in a source checkout) | `start_server` when no `--data-dir` and not `--memory` | Directory for `db.json`; `--memory` keeps state in memory only. |
+| `HOST` | `127.0.0.1` | `playback-server` | Listen address; `0.0.0.0` accepts other machines (then set a key). |
+| `PORT` | `4318` | `playback-server` | Listen port; `0` chooses a free port; a port in use causes exit 1. |
+| `LLM_PROVIDER` | empty, treated as `offline` | `providers.selected_provider`, `providers.resolve` | Provider name, case-insensitive; built-ins `anthropic`, `openai`, `openrouter`, `groq`, `together`, `mistral`, `deepseek`, `xai`, `gemini`, `ollama`; any other non-empty name is an OpenAI-compatible endpoint requiring `LLM_URL`; empty or `offline` raises `ProviderConfigError` when a model is resolved. |
+| `LLM_URL` | provider's default URL (Anthropic SDK default for `anthropic`, the built-in table for others; required for custom names) | `providers.resolve` | Endpoint URL; its host is added to live hosts automatically unless skipped. |
+| `LLM_API_KEY` | none; required for built-in providers except `ollama`; optional for custom endpoints (a placeholder key is used if missing) | `providers.resolve` | Provider credential. |
+| `LLM_MODEL` | `claude-opus-5-5` for `anthropic`, `gpt-6.2-astra` for `openai`; required for other providers and custom endpoints | `providers.resolve` | Model identifier. |
+| `JUDGE_ENABLED` | false | `providers.judge_enabled`, `llm_judge` | Accepts `1`, `true`, `yes` or `on` case-insensitively; enables default `llm_judge` scorers; `complete=` or `enabled=` on `llm_judge` overrides it. |
+| `JUDGE_PROVIDER` | empty: same as `LLM_PROVIDER` | `providers.resolve_judge` | Provider name for the judge; a different provider does not inherit empty `JUDGE_*` values from `LLM_*`. |
+| `JUDGE_URL` | inherited `LLM_URL` when `JUDGE_PROVIDER` is empty or equals `LLM_PROVIDER`, else the judge provider's default or required | `providers.resolve_judge` | Judge endpoint. |
+| `JUDGE_API_KEY` | inherited `LLM_API_KEY` only when the judge provider is inherited, else required for built-in judge providers | `providers.resolve_judge` | Judge credential. |
+| `JUDGE_MODEL` | inherited `LLM_MODEL` when inherited, else the judge provider's default or required | `providers.resolve_judge` | Judge model identifier. |
+
+## .env file rules
+
+The loader in `playback/env.py` supports these rules:
+
+- Lines have the form `KEY=value`; an `export ` prefix is accepted.
+- Single- or double-quoted values keep everything inside the quotes. In double quotes, `\n` becomes a newline and `\"` becomes a double quote.
+- An unquoted value ends at a `#` that follows the start of the value or whitespace; a `#` inside a value without preceding whitespace stays part of the value.
+- Blank lines and full-line `#` comments are ignored. Invalid lines are skipped.
+- Keys match `[A-Za-z_][A-Za-z0-9_]*`.
+- An empty value means "not set": `parse_env` keeps it, and `load_env` skips it.
+- There is no variable expansion; `${OTHER}` stays literal.
+- Files are read as UTF-8 with BOM tolerance (`utf-8-sig`).
+
+`playback.env.loaded_keys()` returns a mapping from each key loaded from a file to that file path.
+
+## Loading order and precedence
+
+`load_env(path=None, *, override=False)` chooses the dotenv file in this order:
+
+1. The explicit `path` argument.
+2. `PLAYBACK_ENV_FILE`.
+3. `.env` in the current working directory.
+
+Only an existing file is used. If `PLAYBACK_ENV_FILE` names a missing path, no `.env` fallback is used. The function returns the loaded path or `None`.
+
+Real non-empty environment variables win by default: a value from the file is applied only when `os.environ.get(key)` is falsy, so an empty real value is treated as unset and replaced from the file. Pass `override=True` to let the file replace existing values.
+
+The CLI calls `load_env()` before parsing options, the server calls it after parsing options, and the connector calls it before parsing. In your own SDK code call `pb.load_env()` once at start-up.
+
+See [Use any OpenAI-compatible model](../guides/model-providers.md) and [Monitors and suggestions](../concepts/monitors.md).
+
+---
+
+# Exit codes
+
+This page lists the exit codes each Playback command can return.
+
+## Exit codes by command
+
+| Command | Code | Meaning |
+|---|---|---|
+| `playback-eval` | `0` | Success (the command completed; no gate failed) |
+| `playback-eval` | `1` | Gate failed (a threshold or significant regression failed), or the eval config could not be loaded (missing `config`/`CONFIG`, or missing required keys `name`/`agent`/`scorers`; `load_config` raises `SystemExit` with a message, which exits 1) |
+| `playback-eval` | `2` | Usage or runtime error (bad arguments from argparse, server or API errors, or missing `playback.input` on `replay`; unexpected exceptions are caught by `entrypoint` and become 2) |
+| `playback-server` | `0` | Normal shutdown |
+| `playback-server` | `1` | Requested port is already in use (`PortInUseError`) or startup failed |
+| `playback-server` | `2` | Usage error from argparse |
+| `playback-connector` | `0` | Normal shutdown or Ctrl-C; `--once` returns 0 after at most one job or after its first claim attempt |
+| `playback-connector` | `2` | Usage or configuration errors reported through argparse (`ap.error`): bad options, missing API key, `--config` not in `NAME=PATH` form, or a `--config` path that does not exist |
+
+## Where the exit codes come from
+
+- `playback-eval run --fail-on-regression` and `--min` return 1 when a gate fails. `--json` prints the same result as JSON and still returns the same exit code. `--result-file` records `exitCode` in the JSON summary.
+- `playback-eval` config loading also exits 1: `load_config()` raises `SystemExit` with a message when the config cannot be loaded, defines neither `config(ctx)` nor `CONFIG`, or is missing the required keys `name`, `agent` or `scorers`. `entrypoint()` re-raises `SystemExit`, and Python exits with status 1 for a string `SystemExit`.
+- `playback-eval replay` returns 2 when the trace has no `playback.input` on its root span or the named dataset item does not exist.
+- `playback-eval` argparse usage errors exit 2; server or API errors and unexpected exceptions caught by `entrypoint()` also become 2.
+- `playback-server --port` returns 1 when the port is already in use; Ctrl-C or SIGTERM performs a normal shutdown and returns 0; argparse usage errors return 2.
+- `playback-connector` uses `ap.error` (exit code 2) for bad options, missing API keys, `--config` values not in `NAME=PATH` form, and `--config` paths that do not exist. Normal shutdown, `--once` completion and Ctrl-C return 0.
+- Uncaught runtime errors outside these paths exit with Python's default status 1. For the connector this includes an unreachable server during the initial heartbeat (called once before the retry loop) and invalid characters in a config name, which raises `ValueError` inside `_clean`.
+
+See [Gates and CI](../concepts/gates.md) and the [command line reference](cli/index.md).
+
+---
+
+# Wire protocol
+
+This page lists the HTTP endpoints Playback's SDK, CLI and local server exchange and the request and response shapes each uses.
+
+## Common rules
+
+Playback speaks JSON over HTTP. The base URL comes from `PLAYBACK_INGEST_URL` or `--server`, default `http://localhost:4318`.
+
+When the server has an API key (`PLAYBACK_API_KEY` or `--key`), every route except `OPTIONS`, `/`, `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2` and `/fonts/jetbrains-mono.woff2` requires it. Clients send the header `x-playback-key: <key>`; the server also accepts `Authorization: Bearer <key>` or the query parameter `key`. The `?key=` query form is supported for compatibility but is discouraged because credentials in URLs can leak through logs, proxies and shell history; use the `x-playback-key` header instead. A missing or wrong key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`.
+
+Responses carry `access-control-allow-origin: *`, `access-control-allow-headers: *` and `access-control-allow-methods: *`. Errors use `{"error": "<message>"}` with the status code.
+
+- Unknown routes return 404 with `{"error": "no route for METHOD path"}`.
+- An invalid JSON body returns 400 with `{"error": "invalid body: <detail>"}`.
+- A body larger than 100,000,000 bytes returns 413 with `{"error": "body too large"}`.
+- A request with `Content-Encoding: gzip` has its body decompressed before JSON decoding.
+- `OPTIONS` on any path returns 204.
+- `GET /` and `GET /index.html` return the dashboard HTML with status 200.
+- `GET /favicon.ico` returns 204.
+- `GET /fonts/inter-tight.woff2` and `GET /fonts/jetbrains-mono.woff2` return the bundled Inter Tight and JetBrains Mono WOFF2 fonts with content type `font/woff2`; any other `/fonts/...` path returns 404.
+
+`ServerClient` sends `content-type: application/json` and `x-playback-key`, with a 60-second timeout. It decodes JSON and returns `{}` for an empty body. Failures raise `ServerError` with `<METHOD> <path> -> <code>: <error>`; a 401 adds the hint ` (the server has auth on: set PLAYBACK_API_KEY or pass --key to the CLI)`. An unreachable server raises ``cannot reach the playback server at <base> (<reason>). Is it running? Start it with `python -m playback.server`, or point PLAYBACK_INGEST_URL / --server at it.``
+
+## Trace ingest
+
+`POST /v1/traces` accepts an OTLP/HTTP JSON envelope:
+
+- `resourceSpans[]`, each with `resource.attributes` and `scopeSpans[]` (or the legacy `instrumentationLibrarySpans[]`)
+- each scope has `spans[]` with `traceId`, `spanId`, optional `parentSpanId`, `name`, `kind`, `startTimeUnixNano`, `endTimeUnixNano`, `attributes`, `events` and `status`
+- attributes are a list of `{key, value}` where `value` carries `stringValue`, `intValue`, `doubleValue`, `boolValue`, `arrayValue` or `kvlistValue`
+- events carry `timeUnixNano`, `name` and `attributes`
+- status code 2 or `STATUS_CODE_ERROR` means error, 1 or `STATUS_CODE_OK` means ok, and anything else means unset
+
+A gzip-compressed request (`Content-Encoding: gzip`) is supported. The response is HTTP 200 with `{"partialSuccess": {}}`.
+
+The server decodes each span into the flat shape `{traceId, spanId, parentSpanId, name, kind, startMs, endMs, attributes, events, status: {code, message}, resource}`, applies `normalize_span`, and then stores it. `normalize_span` copies `service.name` from the resource and maps known vendor fields to canonical `gen_ai.*` attributes:
+
+- Vercel AI SDK: `ai.model.id`, `ai.model.provider`, `ai.usage.inputTokens` or `ai.usage.promptTokens`, `ai.usage.outputTokens` or `ai.usage.completionTokens`, `ai.telemetry.functionId`
+- OpenInference: `llm.model_name`, `llm.token_count.prompt`, `llm.token_count.completion`
+
+`playback.otlp.encode_spans` builds this envelope with resource `service.name` and scope name `playback`; `decode_otlp` decodes it. Any stock OpenTelemetry exporter configured for OTLP/HTTP JSON can post to `/v1/traces`. OTLP protobuf is not supported.
+
+## REST endpoints
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| `GET` | `/api/health` | none | `{"ok": true, "traces": <trace count>}` |
+| `GET` | `/api/stats` | none | `traces`, `last24h`, `errorRate`, `degradedRate`, `toolErrors`, `p50Ms`, `p95Ms`, `costUsd`, `tokens`, `alerts` and `experiments` over production traces |
+| `GET` | `/api/overview` | query `range` (`24h` default, `7d`, `30d` or `all`) | `stats` (same keys as `/api/stats`), `range`, `series` (`fromMs`, `toMs`, `bucketMs` and `points` with `t`, `traces`, `errorRate`, `costUsd`), `latestComparison` (null or `{baseline, candidate, verdict}`), `openAlerts` (`count` and newest three `latest`), `latestMs` (newest production trace start or 0); unknown `range` returns 400 with an error naming the allowed values |
+| `GET` | `/api/pulse` | query `since` epoch milliseconds (missing defaults to 0) | `{"newTraces": <count>, "newAlerts": <count>, "latestMs": <ms>}` counting production traces with `startMs > since` and alerts with `ts > since`; an invalid, negative or non-finite `since` returns 400 with an error naming the problem |
+| `GET` | `/api/traces` | query `limit` (default 50, max 500), `offset` (default 0), `experiment` (`exclude` default, `include` or `only`), `status`, `agent`, `q`, `sort` (`when` default, `duration`, `tokens`, `cost`, `spans`, `status`), `order` (`desc` default, `asc`), `from` and `to` (epoch ms, inclusive on `startMs`) | `{"total": <count>, "traces": [<summary>...]}` sorted before paging, newest first by default; `from > to` returns an empty list; invalid `sort`, `order`, `from` or `to` returns 400 with an error naming the problem or allowed values |
+| `GET` | `/api/traces/<id>` | path id matched as `[0-9a-f]+` | `{"summary": <summary>, "spans": [<span>...]}` sorted by `startMs`; 404 `trace not found` |
+| `GET` | `/api/traces/<id>/fixtures` | none | `{"fixtures": [<http fixture>...], "toolFixtures": [<tool fixture>...]}`; 404 `trace not found` |
+| `GET` | `/api/datasets` | none | `{"datasets": [<dataset summary>...]}` with `name`, `versions` count, `version`, `hash`, `items`, `withFixtures`, `createdAt` |
+| `GET` | `/api/datasets/<name>` | query `version` optional | `{"name": <name>, "version": <n>, "hash": <hash>, "createdAt": <ms>, "items": [<item>...], "versions": [<number>...]}`; 404 `dataset not found` or `version not found` |
+| `PUT` | `/api/datasets/<name>` | `{"items": [<item>...]}` | Version object `{version, hash, createdAt, items}`; 400 `body must be {items: [...]}` or `duplicate item id: <id>` |
+| `POST` | `/api/datasets/<name>/items` | `{"items": [<item>...]}` merged by id | Version object; same 400 errors |
+| `DELETE` | `/api/datasets/<name>/items/<id>` | none | Version object with the item removed; 404 `dataset not found` or `item not found` |
+| `POST` | `/api/datasets/<name>/from-trace` | `{traceId, expected}` and optional `id` | Version object; 404 `trace not found`; 422 `trace has no playback.input attribute (set it on the root span)` |
+| `POST` | `/api/experiments` | `{name, scorers[], items[]}` plus optional `label`, `datasetName`, `datasetVersion`, `datasetHash`, `mode`, `trials`, `args`, `replay` | `{"id": "exp_...", "summary": <summary>}`; 400 `need name, scorers[], items[]` |
+| `GET` | `/api/experiments` | query `name`, `label`, `datasetName`, `full` | `{"experiments": [...]}` newest first; `items` omitted unless `full` is truthy |
+| `GET` | `/api/experiments/<id>` | path id matched as `exp_[a-z0-9]+` | Stored experiment object including `items`; 404 `experiment not found` |
+| `POST` | `/api/experiments/<id>/gate` | `{baseline, passed, fails, failOnRegression, minimums}` | `{"ok": true, "gate": {baseline, passed, fails, failOnRegression, minimums, at}}`; 404 `experiment not found` |
+| `GET` | `/api/compare` | query `a` and `b` experiment ids | Comparison object from `compare_experiments` plus `verdict` from `build_verdict`; 404 `experiment not found` |
+| `GET` | `/api/alerts` | none | `{"alerts": [...]}` newest first |
+| `POST` | `/api/monitors/check` | none | `{"new": [<alert>...]}` |
+| `GET` | `/api/suggestions` | none | `{"suggestions": [...]}` |
+| `POST` | `/api/suggestions/<id>/approve` | none | `{"ok": true}` or `{"ok": true, "dataset": "regressions", "itemId": <id>, "version": <n>}`; 404 `suggestion not found` |
+| `POST` | `/api/suggestions/<id>/dismiss` | none | `{"ok": true}`; 404 `suggestion not found` |
+
+A trace summary returned by `/api/traces` and `/api/traces/<id>` has `traceId`, `name`, `service`, `startMs`, `endMs`, `durationMs`, `spanCount`, `status` (`ok`, `degraded` or `error`), `errors`, `toolErrors`, `errorMessage`, `llmCalls`, `httpCalls`, `toolCalls`, `fixtures`, `toolFixtures`, `replayed`, `inputTokens`, `outputTokens`, `costUsd`, `unknownPricing`, `models`, `agent`, `session`, `user`, `version`, `environment`, `tags`, `input`, `output` and `experiment`.
+
+A dataset item has `id`, `input`, `expected`, `hash` and optional `traceId`, `tags`, `source`, `note` and `recordError`. An experiment `summary` has `items`, `trials`, `errors`, `meanLatencyMs`, `totalCostUsd`, `totalTokens` and `scorers`, with each scorer entry holding `n`, `passes`, `rate`, `lo`, `hi` and `meanScore`. An alert has `id`, `ts`, `key`, `fingerprint`, `type`, `severity`, `group`, `message`, `value` and `traces`. A suggestion has `id`, `type`, `status`, `title`, `detail` and, for `regression-test`, `traceId`.
+
+A comparison `verdict` has `state` (`regression`, `caution`, `safe` or `insufficient`), `headline`, sorted `regressedItems` and `improvedItems`, and `scorers` rows with `scorer`, `verdict`, `p`, `n`, `baselineRate`, `candidateRate`, `regressions`, `improvements` and `delta` (`points`, `lo` and `hi` in percentage points).
+
+## Optional response fields and versioning
+
+The OTLP path is `/v1/traces`; REST routes under `/api` are not versioned. There is no custom version header.
+
+Response fields added later are optional so older and newer clients stay compatible:
+
+- `ServerClient.recording()` treats a missing `toolFixtures` field from an older server as `[]`.
+- `run_experiment` treats a missing `links` field as `{}`.
+- The CLI treats a missing `links` value in the gate response as `{}` and ignores errors from the best-effort `POST /api/experiments/<id>/gate`.
+- `dataset record` treats a missing `recordErrors` field as `[]`.
+
+`POST /api/experiments/<id>/gate` is best effort from the CLI and never changes the exit code. The connector heartbeat carries `version: "1"` in its payload. The package version is `0.2.0` (`playback.__version__`).
+
+See [Configuration](configuration.md), [Exit codes](exit-codes.md) and the [Experiments API reference](api/evals.md).

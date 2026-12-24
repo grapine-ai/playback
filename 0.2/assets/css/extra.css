@@ -1,0 +1,31 @@
+/* Tokens copied from the cloud app (web/app/globals.css): same names, same values. Edit them there first. */
+:root, [data-md-color-scheme="playback-dark"] {
+  --bg:#0A0B0D; --surface:#111318; --surface-2:#171A21; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
+  --text:#E9EBEE; --muted:#A2AAB5; --faint:#858D99;
+  --rec:#FF6B57; --replay:#2DD4D8; --pass:#3DDC97; --fail:#FF6170; --live:#6CB4FF; --warn:#F5B94A;
+  --accent:var(--replay);
+  --sans:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-md-color-scheme="playback-light"] {
+  --bg:#F7F7F4; --surface:#FFFFFF; --surface-2:#F0F0EB; --line:rgba(10,11,13,.10); --line-2:rgba(10,11,13,.20);
+  --text:#0E1013; --muted:#47505C; --faint:#5C6470;
+  --rec:#C8402C; --replay:#067780; --pass:#0A7A50; --fail:#C42235; --live:#1F6FD1; --warn:#9A6200;
+  --accent:var(--replay);
+}
+[data-md-color-scheme^="playback-"] {
+  --md-default-bg-color:var(--bg); --md-default-fg-color:var(--text);
+  --md-default-fg-color--light:var(--muted); --md-default-fg-color--lighter:var(--faint);
+  --md-default-fg-color--lightest:var(--line);
+  --md-primary-fg-color:var(--surface); --md-primary-bg-color:var(--text);
+  --md-accent-fg-color:var(--accent); --md-typeset-color:var(--text);
+  --md-typeset-a-color:var(--accent); --md-code-bg-color:var(--surface); --md-code-fg-color:var(--text);
+  --md-footer-bg-color:var(--bg); --md-footer-fg-color:var(--muted);
+  --md-text-font:var(--sans); --md-code-font:var(--mono);
+}
+.md-header,.md-tabs { border-bottom:1px solid var(--line); }
+.md-typeset code,.md-typeset pre>code { border:1px solid var(--line); border-radius:8px; }
+.md-typeset .admonition,.md-typeset details { border-radius:10px; border-color:var(--line-2); background:var(--surface); }
+.md-typeset table:not([class]) { border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
