@@ -47,10 +47,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             V="${GITHUB_REF_NAME#v}"
             V="${V%.*}"
-            python -m mike deploy --push --update-aliases "$V" stable --title "$V"
+            mike deploy --push --update-aliases "$V" stable --title "$V"
           else
-            python -m mike deploy --push --title latest latest
-            python -m mike set-default --push latest
+            mike deploy --push --title latest latest
+            mike set-default --push latest
           fi
       - name: Keep the custom domain
         run: python scripts/ensure_cname.py --domain docs.getplayback.dev

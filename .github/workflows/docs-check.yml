@@ -53,4 +53,6 @@ jobs:
           args: "--offline --no-progress --root-dir ${{ github.workspace }}/playback/site 'playback/site/**/*.html'"
           fail: true
       - run: npm install -g pa11y@7.0.0
+      # Ubuntu runners block the sandbox the headless browser needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: python scripts/a11y_check.py

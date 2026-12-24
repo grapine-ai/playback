@@ -14,6 +14,8 @@ PAGES = (
     "reference/api/tracing.html",
 )
 PA11Y_TIMEOUT = 120
+# The theme's header forms (search, colour scheme) act on input and need no submit button.
+IGNORED_RULES = ("WCAG2AA.Principle3.Guideline3_2.3_2_2.H32.2",)
 
 
 class _A11yParser(HTMLParser):
@@ -104,7 +106,7 @@ def _check_pages(site_dir: Path) -> list[tuple[str, Path]]:
 def _run_pa11y(pa11y: str, pages: list[tuple[str, Path]]) -> list[str]:
     findings: list[str] = []
     for rel, path in pages:
-        command = [pa11y, "--standard", "WCAG2AA", "--threshold", "0", path.resolve().as_uri()]
+        command = [pa11y, "--standard", "WCAG2AA", "--threshold", "0", "--ignore", ";".join(IGNORED_RULES), path.resolve().as_uri()]
         try:
             result = subprocess.run(
                 command,
