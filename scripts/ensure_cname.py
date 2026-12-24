@@ -12,6 +12,19 @@ from pathlib import Path
 DOMAIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
 BOT_NAME = "grapine-docs-bot"
 BOT_EMAIL = "oss@grapine.ai"
+# GitHub Pages serves the root 404.html for any missing path. Pages live under a version folder, so links without one
+# (as in the README on PyPI) are sent to the latest version.
+ROOT_404 = """<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Page not found</title>
+<script>
+var path = location.pathname;
+if (!/^\\/(latest|stable|\\d+\\.\\d+)(\\/|$)/.test(path)) location.replace("/latest" + path + location.search + location.hash);
+</script>
+<p>Page not found. <a href="/latest/">Go to the documentation</a>.</p>
+</html>
+"""
 
 
 class CnameError(Exception):
@@ -68,7 +81,8 @@ def _resolve_start_ref(git: str, repo: Path, branch: str, remote: str) -> str:
 
 def _commit_cname(git: str, worktree: Path, domain: str) -> str:
     (worktree / "CNAME").write_bytes((domain + "\n").encode("utf-8"))
-    added = _git(git, worktree, ["add", "CNAME"])
+    (worktree / "404.html").write_bytes(ROOT_404.encode("utf-8"))
+    added = _git(git, worktree, ["add", "CNAME", "404.html"])
     if added.returncode != 0:
         raise CnameError(added.stderr.decode("utf-8", errors="replace").strip() or "git add failed", 1)
     message = f"docs: keep CNAME for {domain}"
@@ -122,7 +136,8 @@ def ensure_cname(
         cname_path = worktree / "CNAME"
         if cname_path.is_file():
             existing = cname_path.read_text(encoding="utf-8", errors="replace").strip()
-            if existing == domain:
+            page = worktree / "404.html"
+            if existing == domain and page.is_file() and page.read_bytes() == ROOT_404.encode("utf-8"):
                 print(f"CNAME already set to {domain}")
                 return 0
         new_sha = _commit_cname(git, worktree, domain)
