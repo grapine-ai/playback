@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Page not found</title>
+<script>
+var path = location.pathname;
+if (!/^\/(latest|stable|\d+\.\d+)(\/|$)/.test(path)) location.replace("/latest" + path + location.search + location.hash);
+</script>
+<p>Page not found. <a href="/latest/">Go to the documentation</a>.</p>
+</html>
