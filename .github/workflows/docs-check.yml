@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - run: python -m pip install -r requirements-docs.txt -e . -e ../playback-connector -e ../playback-examples
       - run: python scripts/check_docstrings.py
       - run: python scripts/gen_cli_docs.py --check
@@ -50,7 +50,7 @@ jobs:
       - run: codespell docs-site mkdocs.yml
       - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
         with:
-          args: "--offline --no-progress 'playback/site/**/*.html'"
+          args: "--offline --no-progress --root-dir ${{ github.workspace }}/playback/site 'playback/site/**/*.html'"
           fail: true
       - run: npm install -g pa11y@7.0.0
       - run: python scripts/a11y_check.py
