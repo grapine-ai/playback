@@ -129,6 +129,8 @@ def page_url(site_url: str, rel: str) -> str:
     base = site_url.rstrip("/")
     if rel == "index.md":
         return base + "/"
+    if rel.endswith("/index.md"):
+        return base + "/" + rel[:-len("index.md")]
     return base + "/" + rel[:-3] + "/"
 
 
@@ -160,6 +162,9 @@ def render_outputs(root: Path) -> tuple[bytes, bytes]:
     site_name = settings.get("site_name", "")
     description = settings.get("site_description", "")
     site_url = settings.get("site_url", "")
+    # mike publishes each version in its own folder; links must name one or they are not found.
+    if re.search(r"(?m)^\s*provider:\s*mike\s*$", (root / "mkdocs.yml").read_text(encoding="utf-8")):
+        site_url = site_url.rstrip("/") + "/latest/"
     pages = collect_pages(docs_dir)
 
     llms_lines = [f"# {site_name}", "", f"> {description}", "", "## Pages", ""]

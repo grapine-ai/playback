@@ -73,7 +73,7 @@ def handle(message): ...
 ```
 
 Run your agent once, open a run in the dashboard, press **Save as test**, then **Check my change**.
-[Add Playback to your agent](https://docs.getplayback.dev/guides/add-to-your-agent/) shows every change to make and what can go wrong.
+[Add Playback to your agent](https://docs.getplayback.dev/latest/guides/add-to-your-agent/) shows every change to make and what can go wrong.
 Documentation: https://docs.getplayback.dev
 
 Want to see the whole story first, with no setup? The examples repository runs a refund-desk agent end to end in about
@@ -196,8 +196,8 @@ Run `python agent.py`, open the run at <http://localhost:4318>, press **Save as 
 - For more than one-shot calls (tools, streaming, multi-turn), use your model SDK directly:
   `providers.openai_client(model)` or `providers.anthropic_client(model)` build it from the same settings.
 
-See [Add Playback to your agent](https://docs.getplayback.dev/guides/add-to-your-agent/) and
-[Instrument your agent](https://docs.getplayback.dev/guides/instrument-your-agent/).
+See [Add Playback to your agent](https://docs.getplayback.dev/latest/guides/add-to-your-agent/) and
+[Instrument your agent](https://docs.getplayback.dev/latest/guides/instrument-your-agent/).
 
 **Other languages / existing OpenTelemetry setups:** the server speaks **OTLP/HTTP with JSON** at `POST /v1/traces` (gzip
 supported, header `x-playback-key` if auth is on). It understands `gen_ai.*` and maps the Vercel AI SDK's `ai.*` and
@@ -304,7 +304,7 @@ runs only when **`JUDGE_ENABLED=true`** in `.env`, and uses the `JUDGE_*` (defau
 holds the runs you saved, each with rules such as "must happen" or "never". **Check my change** replays them against your
 `@pb.agent` function and **Checks** says whether to ship. The same check runs as `playback-eval check` and exits 1 on
 failure. Experiment comparisons, dataset editing and alerts have no screens; use the CLI and API. The dashboard is for one
-person on one machine right now. See the [dashboard guide](https://docs.getplayback.dev/guides/dashboard/).
+person on one machine right now. See the [dashboard guide](https://docs.getplayback.dev/latest/guides/dashboard/).
 
 ---
 
@@ -472,7 +472,7 @@ and OpenRouter services are not tested because they need live API keys.
 ## Documentation and support
 
 - [Documentation](https://docs.getplayback.dev): getting started, guides, CLI and API reference.
-- [Troubleshooting](https://docs.getplayback.dev/guides/troubleshooting/)
+- [Troubleshooting](https://docs.getplayback.dev/latest/guides/troubleshooting/)
 - [Report a bug or ask for a feature](https://github.com/grapine-ai/playback/issues)
 
 ## Contributing and security
