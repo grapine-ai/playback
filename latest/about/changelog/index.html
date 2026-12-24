@@ -2304,8 +2304,14 @@
 </ul>
 <p>Calls made in other processes (<code>multiprocessing</code>, subprocesses) are not captured.</p>
 <h2 id="connector-changelog">Connector changelog<a class="headerlink" href="#connector-changelog" title="Permanent link">&para;</a></h2>
-<p>The connector package is at version <code>0.2.0</code> (from its <code>pyproject.toml</code>).</p>
-<p>TODO(docs): add the connector changelog once the connector repository provides CHANGELOG.md</p>
+<h3 id="020_1">0.2.0<a class="headerlink" href="#020_1" title="Permanent link">&para;</a></h3>
+<p>First public release. Start replays and experiments from a hosted Playback app and run them inside your own environment.</p>
+<ul>
+<li><strong>Your code stays with you.</strong> The app never runs your agent.</li>
+<li><strong>Outbound HTTPS only.</strong> Nothing connects in to your machine.</li>
+<li><strong>An allow-list, not remote code.</strong> A job can only run an eval config you named with <code>--config</code>.</li>
+<li><strong>You choose what leaves.</strong> <code>--log-wire</code> prints each request before it is sent, <code>--no-output</code> keeps console output local, and obvious secrets are masked. <a href="https://github.com/grapine-ai/playback-connector/blob/main/DATA_WE_RECEIVE.md">DATA_WE_RECEIVE.md</a> lists every request.</li>
+</ul>
 
 
 
