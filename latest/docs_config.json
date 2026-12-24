@@ -1,0 +1,19 @@
+{
+  "product": "Playback",
+  "site_url": "https://docs.getplayback.dev/",
+  "docs_dir": "docs-site",
+  "packages": [
+    {"name": "playback", "src": "playback"},
+    {"name": "playback_connector", "src": "../playback-connector/playback_connector"}
+  ],
+  "exempt": [],
+  "cli": [
+    {"command": "playback-eval", "factory": "playback.cli:build_parser", "page_dir": "reference/cli"},
+    {"command": "playback-server", "factory": "playback.server.app:build_parser", "page_dir": "reference/cli"},
+    {"command": "playback-connector", "factory": "playback_connector.connector:build_parser", "page_dir": "reference/cli"}
+  ],
+  "env_prefixes": ["PLAYBACK_", "LLM_", "JUDGE_"],
+  "env_page": "docs-site/reference/configuration.md",
+  "forbidden_terms": ["replaybook", "rbapp", "x-replaybook", "REPLAYBOOK"],
+  "forbidden_allow": ["docs-site/about/changelog.md"]
+}

@@ -1,0 +1,53 @@
+# Playback documentation
+
+> Self-hosted tracing, tool and HTTP record/replay, statistically sound experiments and monitoring for LLM agents.
+
+## Pages
+
+- [Contributing to the docs](https://docs.getplayback.dev/CONTRIBUTING-DOCS/): Every documentation change is checked before it merges, drafted automatically when code changes on `main`, and published only after the same checks pass again.
+- [Changelog](https://docs.getplayback.dev/about/changelog/): This page lists changes from the SDK changelog and the connector's changelog in reverse chronological order.
+- [Contributing](https://docs.getplayback.dev/about/contributing/): This page reproduces the SDK contributing guide and explains how the documentation site is built and updated.
+- [License](https://docs.getplayback.dev/about/license/): Playback is licensed under the Apache License 2.0, and this page reproduces the licence and NOTICE text.
+- [Security policy](https://docs.getplayback.dev/about/security/): This page reproduces the SDK security policy and where to report a vulnerability.
+- [Datasets](https://docs.getplayback.dev/concepts/datasets/): This page explains the dataset file shape, how dataset versions change and how items link to recordings.
+- [Experiments and statistics](https://docs.getplayback.dev/concepts/experiments/): This page explains how an experiment runs dataset items in trials, scores them, estimates uncertainty and compares two experiments.
+- [Gates and CI](https://docs.getplayback.dev/concepts/gates/): This page explains how `playback-eval run` turns thresholds and regression comparisons into an exit code for CI.
+- [Monitors and suggestions](https://docs.getplayback.dev/concepts/monitors/): This page explains what a monitor checks, when it raises an alert and how suggestions turn failed runs into draft tests.
+- [How Playback works](https://docs.getplayback.dev/concepts/overview/): This page explains the Playback loop and which parts run in your agent, the local server and the dashboard.
+- [Recording and fixtures](https://docs.getplayback.dev/concepts/recording/): This page explains which calls Playback can capture, how a fixture is identified and what is redacted before a fixture is stored.
+- [Replay](https://docs.getplayback.dev/concepts/replay/): This page explains how `Replay` answers recorded HTTP and tool calls, what a `ReplayMiss` means and why model calls stay live.
+- [Data we receive](https://docs.getplayback.dev/connector/data-we-receive/): This page reproduces the connector repository's statement of what the connector sends to the Playback app and shows how to inspect each request locally.
+- [How the connector works](https://docs.getplayback.dev/connector/how-it-works/): This page describes the outbound requests the connector makes and what runs on your machine while it waits for jobs.
+- [Playback Connector](https://docs.getplayback.dev/connector/index/): The Playback Connector runs next to your code and lets the hosted Playback app start replays, dataset recordings and experiments in your environment.
+- [Connector security](https://docs.getplayback.dev/connector/security/): This page describes the connector's secret masking, its output and key controls and how to audit its code.
+- [Install](https://docs.getplayback.dev/getting-started/install/): This page shows how to install `playback` in a virtual environment, check that its commands work and upgrade it.
+- [Quickstart (5 minutes)](https://docs.getplayback.dev/getting-started/quickstart/): This quickstart starts the local Playback server, records one trace from a small agent and finds that trace in the dashboard.
+- [Refund-desk walkthrough](https://docs.getplayback.dev/getting-started/walkthrough/): This walkthrough follows the refund-desk example for Trailhead Supply Co. from a recorded golden dataset to a failed release gate and its fix.
+- [Add Playback to your agent](https://docs.getplayback.dev/guides/add-to-your-agent/): This page shows what to add to an existing agent so you can record its runs, save them as tests and check a change before you ship it. It uses a small order-status agent.
+- [Gate a pull request in CI](https://docs.getplayback.dev/guides/ci-gating/): This guide shows a complete GitHub Actions job that starts a local Playback server, runs an experiment and fails the pull request check when the gate fails.
+- [Local dashboard](https://docs.getplayback.dev/guides/dashboard/): The dashboard at `http://localhost:4318` has three pages: **Runs** shows what your agent did, **Tests** holds the runs you saved, and **Checks** tells you whether a change is safe to ship.
+- [Build a dataset from real runs](https://docs.getplayback.dev/guides/datasets-from-runs/): This guide shows how to add a production run to a dataset from the dashboard and how to record fixtures for a prepared item list.
+- [From failing run to passing regression test](https://docs.getplayback.dev/guides/first-regression-test/): This page shows how a real failure becomes a permanent test, and how you know a change did not break it.
+- [Instrument your agent](https://docs.getplayback.dev/guides/instrument-your-agent/): This guide shows how to instrument a complete agent with Playback spans, model calls, tool calls and run metadata. For the shortest set of changes to an existing agent, start with [Add Playback to your agent](add-to-your-agent.md).
+- [Use any OpenAI-compatible model](https://docs.getplayback.dev/guides/model-providers/): This guide shows how to select a model provider with four `.env` settings, use a custom OpenAI-compatible endpoint and switch the optional LLM judge on.
+- [Troubleshooting](https://docs.getplayback.dev/guides/troubleshooting/): This page lists common Playback failures with their cause and fix.
+- [Home](https://docs.getplayback.dev/): Playback is a self-hosted Python toolkit that traces an LLM agent's runs, records its HTTP and tool calls as fixtures, replays them in experiments, gates CI and monitors production.
+- [Connector](https://docs.getplayback.dev/reference/api/connector/): This page is the generated API reference for the Playback Connector package.
+- [Experiments](https://docs.getplayback.dev/reference/api/evals/): This page is the generated API reference for experiments, comparison and statistics.
+- [Python API](https://docs.getplayback.dev/reference/api/index/): This page explains how the Python API reference is organised and how examples import it.
+- [Recording and replay](https://docs.getplayback.dev/reference/api/recording/): This page is the generated API reference for recording, fixtures and replay.
+- [Local server](https://docs.getplayback.dev/reference/api/server/): This page is the generated API reference for the local Playback server.
+- [Tracing](https://docs.getplayback.dev/reference/api/tracing/): This page is the generated API reference for tracing in `playback.tracing` and the names re-exported from `playback`.
+- [Command line reference](https://docs.getplayback.dev/reference/cli/index/): One page for every command and sub-command, generated from its argument parser so the reference cannot drift.
+- [playback-connector](https://docs.getplayback.dev/reference/cli/playback-connector/): Connect a machine to the Playback app and run the jobs it claims.
+- [playback-eval check](https://docs.getplayback.dev/reference/cli/playback-eval-check/): Run every recorded test against an agent registered with @pb.agent.
+- [playback-eval compare](https://docs.getplayback.dev/reference/cli/playback-eval-compare/): Compare two experiments.
+- [playback-eval dataset](https://docs.getplayback.dev/reference/cli/playback-eval-dataset/): Push, record or list datasets.
+- [playback-eval list](https://docs.getplayback.dev/reference/cli/playback-eval-list/): List experiments recorded on the server.
+- [playback-eval replay](https://docs.getplayback.dev/reference/cli/playback-eval-replay/): Replay one recorded run against an eval config.
+- [playback-eval run](https://docs.getplayback.dev/reference/cli/playback-eval-run/): Run an experiment in replay mode or live and optionally gate the result.
+- [playback-eval](https://docs.getplayback.dev/reference/cli/playback-eval/): Run experiments, record fixtures, manage datasets and gate CI.
+- [playback-server](https://docs.getplayback.dev/reference/cli/playback-server/): Run the local Playback server with OTLP/JSON ingest, REST API and dashboard.
+- [Configuration](https://docs.getplayback.dev/reference/configuration/): This page lists every environment variable Playback reads, its default and effect, and the rules for `.env` files.
+- [Exit codes](https://docs.getplayback.dev/reference/exit-codes/): This page lists the exit codes each Playback command can return.
+- [Wire protocol](https://docs.getplayback.dev/reference/wire-protocol/): This page lists the HTTP endpoints Playback's SDK, CLI and local server exchange and the request and response shapes each uses.
