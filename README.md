@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/grapine-ai/playback/main/.github/assets/banner.png" alt="Playback playback" width="100%">
+  <img src="https://raw.githubusercontent.com/grapine-ai/playback/main/.github/assets/banner.png" alt="Playback: regression tests for LLM agents. Change your agent. Know you didn't break it." width="100%">
 </p>
 
 <div align="center">
@@ -9,8 +9,6 @@
 <p><a href="#5-minute-quickstart">Quickstart</a> · <a href="https://docs.getplayback.dev">Documentation</a> · <a href="https://github.com/grapine-ai/playback-examples">Examples</a> · <a href="https://github.com/grapine-ai/playback/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/grapine-ai/playback/blob/main/CONTRIBUTING.md">Contributing</a></p>
 
 </div>
-
-**Regression tests for LLM agents. Record once, replay on every change, prove it's better.**
 
 Playback records what your agent's tools return, from HTTP APIs to databases and MCP servers. It replays those
 answers in tests with the backend off, keeps the model live, and tells you with a p-value whether your prompt or model
