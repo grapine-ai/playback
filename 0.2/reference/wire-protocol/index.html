@@ -2356,7 +2356,7 @@
 <p>This page lists the HTTP endpoints Playback's SDK, CLI and local server exchange and the request and response shapes each uses.</p>
 <h2 id="common-rules">Common rules<a class="headerlink" href="#common-rules" title="Permanent link">&para;</a></h2>
 <p>Playback speaks JSON over HTTP. The base URL comes from <code>PLAYBACK_INGEST_URL</code> or <code>--server</code>, default <code>http://localhost:4318</code>.</p>
-<p>When the server has an API key (<code>PLAYBACK_API_KEY</code> or <code>--key</code>), every route except <code>OPTIONS</code>, <code>/</code>, <code>/index.html</code>, <code>/favicon.ico</code>, <code>/fonts/inter-tight.woff2</code> and <code>/fonts/jetbrains-mono.woff2</code> requires it. Clients send the header <code>x-playback-key: &lt;key&gt;</code>; the server also accepts <code>Authorization: Bearer &lt;key&gt;</code> or the query parameter <code>key</code>. The <code>?key=</code> query form is supported for compatibility but is discouraged because credentials in URLs can leak through logs, proxies and shell history; use the <code>x-playback-key</code> header instead. A missing or wrong key returns HTTP 401 with <code>{"error": "missing or invalid x-playback-key"}</code>.</p>
+<p>When the server has an API key (<code>PLAYBACK_API_KEY</code> or <code>--key</code>), every route except <code>OPTIONS</code>, <code>/</code>, <code>/index.html</code>, <code>/favicon.ico</code>, <code>/fonts/inter-tight.woff2</code> and <code>/fonts/jetbrains-mono.woff2</code> requires it. Clients send the header <code>x-playback-key: &lt;key&gt;</code>; the server also accepts <code>Authorization: Bearer &lt;key&gt;</code>. A <code>?key=</code> query parameter is not accepted, because credentials in URLs leak through logs, proxies and shell history. A missing or wrong key returns HTTP 401 with <code>{"error": "missing or invalid x-playback-key"}</code>.</p>
 <p>Responses carry <code>access-control-allow-origin: *</code>, <code>access-control-allow-headers: *</code> and <code>access-control-allow-methods: *</code>. Errors use <code>{"error": "&lt;message&gt;"}</code> with the status code.</p>
 <ul>
 <li>Unknown routes return 404 with <code>{"error": "no route for METHOD path"}</code>.</li>
@@ -2548,7 +2548,7 @@
 <li>The CLI treats a missing <code>links</code> value in the gate response as <code>{}</code> and ignores errors from the best-effort <code>POST /api/experiments/&lt;id&gt;/gate</code>.</li>
 <li><code>dataset record</code> treats a missing <code>recordErrors</code> field as <code>[]</code>.</li>
 </ul>
-<p><code>POST /api/experiments/&lt;id&gt;/gate</code> is best effort from the CLI and never changes the exit code. The connector heartbeat carries <code>version: "1"</code> in its payload. The package version is <code>0.2.0</code> (<code>playback.__version__</code>).</p>
+<p><code>POST /api/experiments/&lt;id&gt;/gate</code> is best effort from the CLI and never changes the exit code. The connector heartbeat carries <code>version: "1"</code> in its payload. The package version is <code>0.2.1</code> (<code>playback.__version__</code>).</p>
 <p>See <a href="../configuration/">Configuration</a>, <a href="../exit-codes/">Exit codes</a> and the <a href="../api/evals/">Experiments API reference</a>.</p>
 
 

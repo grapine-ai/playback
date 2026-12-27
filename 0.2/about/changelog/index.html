@@ -2290,6 +2290,13 @@
 <p>This page lists changes from the SDK changelog and the connector's changelog in reverse chronological order.</p>
 <h2 id="sdk-changelog">SDK changelog<a class="headerlink" href="#sdk-changelog" title="Permanent link">&para;</a></h2>
 <h1 id="changelog_1">Changelog<a class="headerlink" href="#changelog_1" title="Permanent link">&para;</a></h1>
+<h2 id="021">0.2.1<a class="headerlink" href="#021" title="Permanent link">&para;</a></h2>
+<p>Exporter resilience for the hosted service, and API keys by header only.</p>
+<ul>
+<li><strong>The exporter retries.</strong> When an export fails with 429/5xx or a connection error, the same batch is retried with backoff for up to five minutes, honoring the server's <code>Retry-After</code>, so a throttled or briefly unreachable server no longer loses traces. Other 4xx responses are still dropped at once, and tracing still never raises into agent code.</li>
+<li><strong>Exporter memory is bounded.</strong> The in-memory queue holds at most 2,048 spans; during a long outage the oldest queued spans are dropped instead of growing without bound.</li>
+<li><strong><code>?key=</code> is no longer accepted</strong> by <code>playback-server</code>. Send the key in the <code>x-playback-key</code> header (or <code>Authorization: Bearer</code>); credentials in URLs leak into logs and shell history. All playback clients already send the header.</li>
+</ul>
 <h2 id="020">0.2.0<a class="headerlink" href="#020" title="Permanent link">&para;</a></h2>
 <p>First public release. Record what your agent's tools return once, replay it with the backend off, and see whether a change made the agent better or worse.</p>
 <ul>
@@ -2304,8 +2311,14 @@
 </ul>
 <p>Calls made in other processes (<code>multiprocessing</code>, subprocesses) are not captured.</p>
 <h2 id="connector-changelog">Connector changelog<a class="headerlink" href="#connector-changelog" title="Permanent link">&para;</a></h2>
-<p>The connector package is at version <code>0.2.0</code> (from its <code>pyproject.toml</code>).</p>
-<p>TODO(docs): add the connector changelog once the connector repository provides CHANGELOG.md</p>
+<h3 id="020_1">0.2.0<a class="headerlink" href="#020_1" title="Permanent link">&para;</a></h3>
+<p>First public release. Start replays and experiments from a hosted Playback app and run them inside your own environment.</p>
+<ul>
+<li><strong>Your code stays with you.</strong> The app never runs your agent.</li>
+<li><strong>Outbound HTTPS only.</strong> Nothing connects in to your machine.</li>
+<li><strong>An allow-list, not remote code.</strong> A job can only run an eval config you named with <code>--config</code>.</li>
+<li><strong>You choose what leaves.</strong> <code>--log-wire</code> prints each request before it is sent, <code>--no-output</code> keeps console output local, and obvious secrets are masked. <a href="https://github.com/grapine-ai/playback-connector/blob/main/DATA_WE_RECEIVE.md">DATA_WE_RECEIVE.md</a> lists every request.</li>
+</ul>
 
 
 

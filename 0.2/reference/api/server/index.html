@@ -3342,12 +3342,14 @@
 
 
 <a href="#playback.server.App.authed" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><span class="nf">authed</span><span class="p">(</span><span class="n">headers</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
+<div class="doc-signature highlight"><pre><span></span><code><span class="nf">authed</span><span class="p">(</span><span class="n">headers</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="bool">bool</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Check request credentials before dispatching protected API routes.</p>
+<p>The key is read from headers only (<code>x-playback-key</code> or <code>Authorization: Bearer</code>);
+a <code>?key=</code> query parameter is not accepted, since URLs leak into logs and history.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -3370,22 +3372,6 @@
             <td>
               <div class="doc-md-description">
                 <p>Request headers used to find an API key.</p>
-              </div>
-            </td>
-            <td>
-                <em>required</em>
-            </td>
-          </tr>
-          <tr class="doc-section-item">
-            <td>
-                <code>query</code>
-            </td>
-            <td>
-                  <code><span title="dict">dict</span></code>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                <p>Query parameters that may contain the fallback key.</p>
               </div>
             </td>
             <td>

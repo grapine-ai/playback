@@ -67,9 +67,14 @@ This page lists changes from the SDK changelog and the connector's changelog in 
 
 ## Connector changelog
 
-The connector package is at version `0.2.0` (from its `pyproject.toml`).
+### 0.2.0
 
-TODO(docs): add the connector changelog once the connector repository provides CHANGELOG.md
+First public release. Start replays and experiments from a hosted Playback app and run them inside your own environment.
+
+- **Your code stays with you.** The app never runs your agent.
+- **Outbound HTTPS only.** Nothing connects in to your machine.
+- **An allow-list, not remote code.** A job can only run an eval config you named with `--config`.
+- **You choose what leaves.** `--log-wire` prints each request before it is sent, `--no-output` keeps console output local, and obvious secrets are masked. [DATA_WE_RECEIVE.md](https://github.com/grapine-ai/playback-connector/blob/main/DATA_WE_RECEIVE.md) lists every request.
 
 ---
 
@@ -1599,7 +1604,7 @@ pb.init(endpoint=None, *, api_key=None, service_name=None, headers=None, flush_i
 
 Calling `init()` twice is a no-op until `shutdown()` has reset the configuration. When `capture_http` is true, `init()` installs the HTTP capture adapters; `skip_hosts` replaces the host list excluded from recording. The exporter batches finished spans every `flush_interval` seconds or at 100 spans. Call `pb.flush()` to send queued spans now, and `pb.shutdown()` to flush, stop the exporter and remove HTTP capture.
 
-Without `init()`, spans are still created so local evaluations can collect them, but nothing is exported. Tracing never raises into agent code. Export errors are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set.
+Without `init()`, spans are still created so local evaluations can collect them, but nothing is exported. Tracing never raises into agent code. If an export is answered 429/5xx or cannot connect, the same batch is retried with backoff for up to five minutes (honoring the server's `Retry-After`) before it is dropped. The queue holds at most 2,048 spans; when full during an outage, the oldest queued spans are dropped. Export errors are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set.
 
 You can call `pb.load_env()` once before `init()` to read a `.env` file; the CLI and server do this automatically. See [Configuration](../reference/configuration.md).
 
@@ -1786,7 +1791,7 @@ Other causes:
 
 - `pb.init()` was never called: spans are still created for local evaluation but nothing is exported.
 - The process exited before the exporter sent its batch. The exporter sends every `flush_interval` (1.0 second) or at 100 spans and flushes at interpreter exit, but a process ended abruptly or before the batch drains can lose spans.
-- Trace export failed quietly. Export and HTTP error diagnostics are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set to any non-empty value. A 401 from the server appears in that output.
+- Trace export failed quietly. Export and HTTP error diagnostics are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set to any non-empty value. A 401 from the server appears in that output and is not retried; transient failures (429/5xx, connection errors) are retried for up to five minutes before the batch is dropped.
 - The dashboard **Runs** list hides test runs by default. The `experiment` query parameter defaults to `exclude`, which hides experiment and replayed traces; normal production traces still appear.
 
 ### Fix
@@ -2705,7 +2710,7 @@ This page lists the HTTP endpoints Playback's SDK, CLI and local server exchange
 
 Playback speaks JSON over HTTP. The base URL comes from `PLAYBACK_INGEST_URL` or `--server`, default `http://localhost:4318`.
 
-When the server has an API key (`PLAYBACK_API_KEY` or `--key`), every route except `OPTIONS`, `/`, `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2` and `/fonts/jetbrains-mono.woff2` requires it. Clients send the header `x-playback-key: <key>`; the server also accepts `Authorization: Bearer <key>` or the query parameter `key`. The `?key=` query form is supported for compatibility but is discouraged because credentials in URLs can leak through logs, proxies and shell history; use the `x-playback-key` header instead. A missing or wrong key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`.
+When the server has an API key (`PLAYBACK_API_KEY` or `--key`), every route except `OPTIONS`, `/`, `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2` and `/fonts/jetbrains-mono.woff2` requires it. Clients send the header `x-playback-key: <key>`; the server also accepts `Authorization: Bearer <key>`. A `?key=` query parameter is not accepted, because credentials in URLs leak through logs, proxies and shell history. A missing or wrong key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`.
 
 Responses carry `access-control-allow-origin: *`, `access-control-allow-headers: *` and `access-control-allow-methods: *`. Errors use `{"error": "<message>"}` with the status code.
 
@@ -2784,6 +2789,6 @@ Response fields added later are optional so older and newer clients stay compati
 - The CLI treats a missing `links` value in the gate response as `{}` and ignores errors from the best-effort `POST /api/experiments/<id>/gate`.
 - `dataset record` treats a missing `recordErrors` field as `[]`.
 
-`POST /api/experiments/<id>/gate` is best effort from the CLI and never changes the exit code. The connector heartbeat carries `version: "1"` in its payload. The package version is `0.2.0` (`playback.__version__`).
+`POST /api/experiments/<id>/gate` is best effort from the CLI and never changes the exit code. The connector heartbeat carries `version: "1"` in its payload. The package version is `0.2.1` (`playback.__version__`).
 
 See [Configuration](configuration.md), [Exit codes](exit-codes.md) and the [Experiments API reference](api/evals.md).
