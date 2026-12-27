@@ -949,12 +949,14 @@ class App:
             return {"job": self._job_public(job)}
 
     # ---------------------------------------------------------------- dispatch
-    def authed(self, headers, query: dict) -> bool:
+    def authed(self, headers) -> bool:
         """Check request credentials before dispatching protected API routes.
+
+        The key is read from headers only (`x-playback-key` or `Authorization: Bearer`);
+        a `?key=` query parameter is not accepted, since URLs leak into logs and history.
 
         Args:
             headers: Request headers used to find an API key.
-            query: Query parameters that may contain the fallback key.
 
         Returns:
             True when auth is disabled or the supplied key matches.
@@ -962,7 +964,7 @@ class App:
         if not self.api_key:
             return True
         auth = headers.get("authorization") or ""
-        given = headers.get("x-playback-key") or (auth[7:] if auth.lower().startswith("bearer ") else None) or query.get("key")
+        given = headers.get("x-playback-key") or (auth[7:] if auth.lower().startswith("bearer ") else None)
         return given == self.api_key
 
     def dispatch(self, method: str, path: str, query: dict, headers, read_body: Callable[[], Any]) -> tuple[int, Any]:
@@ -981,7 +983,7 @@ class App:
         Raises:
             HttpError: If authentication fails or no route matches.
         """
-        if not self.authed(headers, query):
+        if not self.authed(headers):
             raise HttpError(401, "missing or invalid x-playback-key")
         for m, pattern, handler in self.routes:
             match = pattern.match(path) if m == method else None

@@ -10,7 +10,7 @@ This page lists the HTTP endpoints Playback's SDK, CLI and local server exchange
 
 Playback speaks JSON over HTTP. The base URL comes from `PLAYBACK_INGEST_URL` or `--server`, default `http://localhost:4318`.
 
-When the server has an API key (`PLAYBACK_API_KEY` or `--key`), every route except `OPTIONS`, `/`, `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2` and `/fonts/jetbrains-mono.woff2` requires it. Clients send the header `x-playback-key: <key>`; the server also accepts `Authorization: Bearer <key>` or the query parameter `key`. The `?key=` query form is supported for compatibility but is discouraged because credentials in URLs can leak through logs, proxies and shell history; use the `x-playback-key` header instead. A missing or wrong key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`.
+When the server has an API key (`PLAYBACK_API_KEY` or `--key`), every route except `OPTIONS`, `/`, `/index.html`, `/favicon.ico`, `/fonts/inter-tight.woff2` and `/fonts/jetbrains-mono.woff2` requires it. Clients send the header `x-playback-key: <key>`; the server also accepts `Authorization: Bearer <key>`. A `?key=` query parameter is not accepted, because credentials in URLs leak through logs, proxies and shell history. A missing or wrong key returns HTTP 401 with `{"error": "missing or invalid x-playback-key"}`.
 
 Responses carry `access-control-allow-origin: *`, `access-control-allow-headers: *` and `access-control-allow-methods: *`. Errors use `{"error": "<message>"}` with the status code.
 
@@ -89,6 +89,6 @@ Response fields added later are optional so older and newer clients stay compati
 - The CLI treats a missing `links` value in the gate response as `{}` and ignores errors from the best-effort `POST /api/experiments/<id>/gate`.
 - `dataset record` treats a missing `recordErrors` field as `[]`.
 
-`POST /api/experiments/<id>/gate` is best effort from the CLI and never changes the exit code. The connector heartbeat carries `version: "1"` in its payload. The package version is `0.2.0` (`playback.__version__`).
+`POST /api/experiments/<id>/gate` is best effort from the CLI and never changes the exit code. The connector heartbeat carries `version: "1"` in its payload. The package version is `0.2.1` (`playback.__version__`).
 
 See [Configuration](configuration.md), [Exit codes](exit-codes.md) and the [Experiments API reference](api/evals.md).

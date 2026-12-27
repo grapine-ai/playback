@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "playback"
-version = "0.2.0"
+version = "0.2.1"
 description = "Regression tests for LLM agents: record tool calls once, replay them on every change, compare with statistics. Self-hosted, no dependencies."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -16,7 +16,7 @@ Other causes:
 
 - `pb.init()` was never called: spans are still created for local evaluation but nothing is exported.
 - The process exited before the exporter sent its batch. The exporter sends every `flush_interval` (1.0 second) or at 100 spans and flushes at interpreter exit, but a process ended abruptly or before the batch drains can lose spans.
-- Trace export failed quietly. Export and HTTP error diagnostics are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set to any non-empty value. A 401 from the server appears in that output.
+- Trace export failed quietly. Export and HTTP error diagnostics are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set to any non-empty value. A 401 from the server appears in that output and is not retried; transient failures (429/5xx, connection errors) are retried for up to five minutes before the batch is dropped.
 - The dashboard **Runs** list hides test runs by default. The `experiment` query parameter defaults to `exclude`, which hides experiment and replayed traces; normal production traces still appear.
 
 ### Fix

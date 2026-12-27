@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+Exporter resilience for the hosted service, and API keys by header only.
+
+- **The exporter retries.** When an export fails with 429/5xx or a connection error, the same batch is retried with backoff for up to five minutes, honoring the server's `Retry-After`, so a throttled or briefly unreachable server no longer loses traces. Other 4xx responses are still dropped at once, and tracing still never raises into agent code.
+- **Exporter memory is bounded.** The in-memory queue holds at most 2,048 spans; during a long outage the oldest queued spans are dropped instead of growing without bound.
+- **`?key=` is no longer accepted** by `playback-server`. Send the key in the `x-playback-key` header (or `Authorization: Bearer`); credentials in URLs leak into logs and shell history. All playback clients already send the header.
+
 ## 0.2.0
 
 First public release. Record what your agent's tools return once, replay it with the backend off, and see whether a change made the agent better or worse.

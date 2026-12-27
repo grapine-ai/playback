@@ -20,7 +20,7 @@ OLD_DIST_SEGMENT = "agent" + "-playback"
 def _build_metadata(
     *,
     name: str = "playback",
-    version: str = "0.2.0",
+    version: str = "0.2.1",
     license_expression: str = "Apache-2.0",
     requires_python: str | None = ">=3.10",
     requires_dist: list[str] | None = None,
@@ -43,7 +43,7 @@ def _make_wheel(
     directory: Path,
     *,
     package: str = "playback",
-    version: str = "0.2.0",
+    version: str = "0.2.1",
     metadata_text: str | None = None,
     extra_files: dict[str, bytes] | None = None,
     include_pkg_init: bool = True,
@@ -58,7 +58,7 @@ def _make_wheel(
 
     with zipfile.ZipFile(wheel_path, "w") as zf:
         if include_pkg_init:
-            zf.writestr(f"{top_pkg}/__init__.py", b'__version__ = "0.2.0"\n')
+            zf.writestr(f"{top_pkg}/__init__.py", b'__version__ = "0.2.1"\n')
         if include_metadata:
             zf.writestr(f"{dist_info}/METADATA", metadata_text.encode("utf-8"))
         zf.writestr(
@@ -76,7 +76,7 @@ def _make_sdist(
     directory: Path,
     *,
     package: str = "playback",
-    version: str = "0.2.0",
+    version: str = "0.2.1",
     include_license: bool = True,
     include_notice: bool = True,
     extra_files: dict[str, bytes] | None = None,
@@ -88,7 +88,7 @@ def _make_sdist(
 
     entries: dict[str, bytes] = {
         f"{root}/pyproject.toml": f'[project]\nname = "{dist_name}"\nversion = "{version}"\n'.encode("utf-8"),
-        f"{root}/{top_pkg}/__init__.py": b'__version__ = "0.2.0"\n',
+        f"{root}/{top_pkg}/__init__.py": b'__version__ = "0.2.1"\n',
     }
     if include_license:
         entries[f"{root}/LICENSE"] = b"Apache License 2.0\n"

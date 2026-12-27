@@ -23,7 +23,7 @@ pb.init(endpoint=None, *, api_key=None, service_name=None, headers=None, flush_i
 
 Calling `init()` twice is a no-op until `shutdown()` has reset the configuration. When `capture_http` is true, `init()` installs the HTTP capture adapters; `skip_hosts` replaces the host list excluded from recording. The exporter batches finished spans every `flush_interval` seconds or at 100 spans. Call `pb.flush()` to send queued spans now, and `pb.shutdown()` to flush, stop the exporter and remove HTTP capture.
 
-Without `init()`, spans are still created so local evaluations can collect them, but nothing is exported. Tracing never raises into agent code. Export errors are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set.
+Without `init()`, spans are still created so local evaluations can collect them, but nothing is exported. Tracing never raises into agent code. If an export is answered 429/5xx or cannot connect, the same batch is retried with backoff for up to five minutes (honoring the server's `Retry-After`) before it is dropped. The queue holds at most 2,048 spans; when full during an outage, the oldest queued spans are dropped. Export errors are printed to stderr only when `PLAYBACK_LOG_LEVEL` is set.
 
 You can call `pb.load_env()` once before `init()` to read a `.env` file; the CLI and server do this automatically. See [Configuration](../reference/configuration.md).
 

@@ -55,7 +55,7 @@ from .tracing import (
     traced,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "ATTR_KEYS", "DEFAULT_SKIP_HOSTS", "LLMCall", "Replay", "ReplayMiss", "ReplayedToolError", "RunResult", "Span",

@@ -640,8 +640,30 @@ def config() -> Config | None:
     return _config
 
 
+_EXPORT_RETRY_SECONDS = 300.0   # total retry budget per batch, then the batch is dropped
+_EXPORT_RETRY_MAX_DELAY = 30.0  # longest single wait between attempts (a longer Retry-After is capped to this)
+_RETRY_STATUSES = {429, 500, 502, 503, 504}
+_QUEUE_MAX_SPANS = 2048         # in-memory queue bound (OTEL's default): oldest spans dropped past this
+
+
+def _retry_after_seconds(value: str | None) -> float | None:
+    """Parse a Retry-After header as delay-seconds; the HTTP-date form falls back to plain backoff."""
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        return None
+
+
 class _Exporter:
     """Batches finished spans and POSTs them as OTLP/JSON. Every `flush_interval` seconds or at 100 spans.
+
+    A batch that fails with 429/5xx or a connection error is retried with backoff (honoring Retry-After)
+    for up to `_EXPORT_RETRY_SECONDS`, then dropped; other 4xx responses are dropped at once. Retries run
+    on the exporter thread with the send lock held, so `flush()` waits for them, but agent code never does.
+    The queue holds at most `_QUEUE_MAX_SPANS` spans; past that the oldest queued spans are dropped, so a
+    long outage cannot grow agent memory without bound.
 
     Uses http.client directly (never urllib/requests/httpx), so exports are never captured or replayed.
     """
@@ -649,16 +671,28 @@ class _Exporter:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.queue: list[Span] = []
+        self.dropped = 0
+        self._dropped_logged = 0
         self.lock = threading.Lock()
         self.send_lock = threading.Lock()
         self.wake = threading.Event()
         self.stopping = False
+        self._stop_event = threading.Event()
         self.thread = threading.Thread(target=self._loop, name="playback-exporter", daemon=True)
         self.thread.start()
 
     def add(self, s: Span) -> None:
         with self.lock:
             self.queue.append(s)
+            overflow = len(self.queue) - _QUEUE_MAX_SPANS
+            if overflow > 0:
+                # Bound memory during a long outage: drop the oldest queued spans (the newest data is
+                # the most useful), and log the running total at most every 512 drops.
+                del self.queue[:overflow]
+                self.dropped += overflow
+                if self.dropped - self._dropped_logged >= 512:
+                    self._dropped_logged = self.dropped
+                    _log("exporter queue full; dropped spans so far", self.dropped)
             if len(self.queue) >= 100:
                 self.wake.set()
 
@@ -678,23 +712,48 @@ class _Exporter:
     def _send(self, batch: list[Span]) -> None:
         try:
             body = json.dumps(encode_spans([s.to_dict() for s in batch], self.cfg.service_name), default=str).encode()
-            u = urlsplit(self.cfg.url)
-            conn_cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-            conn = conn_cls(u.hostname, u.port, timeout=15)
-            try:
-                conn.request("POST", u.path or "/v1/traces", body, {
-                    "content-type": "application/json", "x-playback-key": self.cfg.api_key, **self.cfg.headers})
-                res = conn.getresponse()
-                data = res.read()
-                if res.status >= 300:
-                    _log("export failed", res.status, data[:300])
-            finally:
-                conn.close()
         except Exception as e:  # tracing must never break the agent
             _log("export error", e)
+            return
+        deadline = time.monotonic() + _EXPORT_RETRY_SECONDS
+        delay = 1.0
+        while True:
+            status, retry_after, data, error = self._post(body)
+            if error is None and status is not None and status < 300:
+                return
+            retryable = error is not None or status in _RETRY_STATUSES
+            if not retryable or self.stopping:
+                if error is not None:
+                    _log("export error", error)
+                else:
+                    _log("export failed", status, data[:300])
+                return
+            wait = delay if retry_after is None else min(max(retry_after, delay), _EXPORT_RETRY_MAX_DELAY)
+            if time.monotonic() + wait > deadline:
+                _log("export gave up after retries", status if error is None else error)
+                return
+            if self._stop_event.wait(wait):
+                return   # shutdown: drop the batch rather than hold the process open
+            delay = min(delay * 2, _EXPORT_RETRY_MAX_DELAY)
+
+    def _post(self, body: bytes) -> tuple[int | None, float | None, bytes, Exception | None]:
+        """Make one export attempt. Returns (status, Retry-After seconds, response body, exception)."""
+        u = urlsplit(self.cfg.url)
+        conn_cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        conn = conn_cls(u.hostname, u.port, timeout=15)
+        try:
+            conn.request("POST", u.path or "/v1/traces", body, {
+                "content-type": "application/json", "x-playback-key": self.cfg.api_key, **self.cfg.headers})
+            res = conn.getresponse()
+            return res.status, _retry_after_seconds(res.getheader("Retry-After")), res.read(), None
+        except Exception as e:  # tracing must never break the agent
+            return None, None, b"", e
+        finally:
+            conn.close()
 
     def stop(self) -> None:
         self.stopping = True
+        self._stop_event.set()
         self.wake.set()
         self.thread.join(timeout=5)
         self.drain()

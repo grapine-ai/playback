@@ -63,9 +63,9 @@ class NamesTest(unittest.TestCase):
                 + "\n".join(matches)
             )
 
-    def test_playback_version_is_0_2_0(self) -> None:
+    def test_playback_version_is_0_2_1(self) -> None:
         playback = importlib.import_module("playback")
-        self.assertEqual(playback.__version__, "0.2.0")
+        self.assertEqual(playback.__version__, "0.2.1")
 
     def test_old_package_import_fails(self) -> None:
         old_pkg = "agent" + "_" + "playback"
